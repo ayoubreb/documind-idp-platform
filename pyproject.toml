@@ -1,0 +1,19 @@
+[project]
+name = "documind-ai"
+version = "2.0.0"
+description = "Plateforme IDP & Conformité Achats Procure-to-Pay"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "backend"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
+exclude = [".venv", "venv", "backend/alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

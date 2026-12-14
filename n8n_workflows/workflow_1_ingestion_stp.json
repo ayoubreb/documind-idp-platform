@@ -1,0 +1,200 @@
+{
+  "name": "DocuMind W1 — Ingestion, Traitement IA & Routage STP/HITL",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [{ "mode": "everyMinute" }]
+        },
+        "format": "resolved",
+        "options": {
+          "attachmentsPrefix": "attachment_"
+        }
+      },
+      "id": "1a9d4d01-0001-4000-8000-000000000001",
+      "name": "Trigger Email IMAP (Pièces jointes Achats)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DOCUMIND_API_URL || 'http://backend:8000/api/v1' }}/auth/login",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "username", "value": "n8n@documind.ai" },
+            { "name": "password", "value": "={{ $env.N8N_SERVICE_PASSWORD || 'N8nServiceDocuMind2026!' }}" }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "1a9d4d01-0002-4000-8000-000000000002",
+      "name": "POST /auth/login (JWT Service)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DOCUMIND_API_URL || 'http://backend:8000/api/v1' }}/documents/upload",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $json.access_token }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "attachment_0"
+            }
+          ]
+        }
+      },
+      "id": "1a9d4d01-0003-4000-8000-000000000003",
+      "name": "POST /documents/upload (SHA-256)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [730, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.DOCUMIND_API_URL || 'http://backend:8000/api/v1') + '/documents/' + $json.document_id + '/process?ocr=tesseract&llm=ollama' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('POST /auth/login (JWT Service)').item.json.access_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "1a9d4d01-0004-4000-8000-000000000004",
+      "name": "POST /documents/{id}/process",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [990, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true },
+          "conditions": [
+            {
+              "id": "cond-stp-check",
+              "leftValue": "={{ $json.global_confidence >= 0.85 && $json.anomalies.filter(a => a.severity === 'CRITICAL').length === 0 }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "1a9d4d01-0005-4000-8000-000000000005",
+      "name": "IF STP (S_global >= 0.85 & 0 CRITICAL)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ ($env.DOCUMIND_API_URL || 'http://backend:8000/api/v1') + '/documents/' + $json.document_id + '/auto-validate' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('POST /auth/login (JWT Service)').item.json.access_token }}"
+            }
+          ]
+        }
+      },
+      "id": "1a9d4d01-0006-4000-8000-000000000006",
+      "name": "PATCH /auto-validate & Écriture ERP Sheets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1530, 180]
+    },
+    {
+      "parameters": {
+        "channel": "#conformite-achats-hitl",
+        "text": "=🚨 *Dossier en attente de révision HITL* (`{{ $json.doc_type }}` | `S_global={{ $json.global_confidence }}`)\n• Anomalies : {{ $json.anomalies.map(a => '[' + a.rule_code + '] ' + a.description).join(' ; ') }}\n• Ouvrir le poste HITL : {{ $json.review_url }}"
+      },
+      "id": "1a9d4d01-0007-4000-8000-000000000007",
+      "name": "Alerte Slack / Email Analyste HITL",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1530, 420]
+    },
+    {
+      "parameters": {},
+      "id": "1a9d4d01-0008-4000-8000-000000000008",
+      "name": "Error Trigger (ENF-07 Résilience)",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [220, 560]
+    },
+    {
+      "parameters": {
+        "channel": "#ops-documind-alerts",
+        "text": "=🔥 *Erreur critique Workflow W1 DocuMind AI* : {{ $json.execution.error.message }}"
+      },
+      "id": "1a9d4d01-0009-4000-8000-000000000009",
+      "name": "Notification Administrateur",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [500, 560]
+    }
+  ],
+  "connections": {
+    "Trigger Email IMAP (Pièces jointes Achats)": {
+      "main": [[{ "node": "POST /auth/login (JWT Service)", "type": "main", "index": 0 }]]
+    },
+    "POST /auth/login (JWT Service)": {
+      "main": [[{ "node": "POST /documents/upload (SHA-256)", "type": "main", "index": 0 }]]
+    },
+    "POST /documents/upload (SHA-256)": {
+      "main": [[{ "node": "POST /documents/{id}/process", "type": "main", "index": 0 }]]
+    },
+    "POST /documents/{id}/process": {
+      "main": [[{ "node": "IF STP (S_global >= 0.85 & 0 CRITICAL)", "type": "main", "index": 0 }]]
+    },
+    "IF STP (S_global >= 0.85 & 0 CRITICAL)": {
+      "main": [
+        [{ "node": "PATCH /auto-validate & Écriture ERP Sheets", "type": "main", "index": 0 }],
+        [{ "node": "Alerte Slack / Email Analyste HITL", "type": "main", "index": 0 }]
+      ]
+    },
+    "Error Trigger (ENF-07 Résilience)": {
+      "main": [[{ "node": "Notification Administrateur", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install system OCR dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 tesseract-ocr tesseract-ocr-fra
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install ruff pytest pytest-cov
+          .venv/bin/pip install -r backend/requirements.txt -r frontend/requirements.txt
+      - name: Ruff static analysis
+        run: .venv/bin/ruff check .
+      - name: Frontend syntax check
+        run: .venv/bin/python -m py_compile frontend/app.py frontend/ui.py frontend/api_client.py frontend/pages/*.py
+      - name: Pytest suite (>= 80% coverage)
+        run: .venv/bin/pytest --cov=backend/app --cov-fail-under=80 tests/
+      - name: Validate Docker Compose config
+        run: cp .env.example .env && docker compose config -q

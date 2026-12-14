@@ -1,0 +1,118 @@
+name: documind
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: documind_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # ENF-03 : le port 5432 n'est PAS exposé (réseau interne uniquement).
+    # Pour le debug local, décommenter :
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      documind_net:
+        ipv4_address: 172.28.0.10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: documind_backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      UPLOAD_DIR: /data/uploads
+      MODEL_DIR: /data/models_registry
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:8501}
+      LOGIN_RATE_LIMIT_PER_MINUTE: ${LOGIN_RATE_LIMIT_PER_MINUTE:-10}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      ANALYST_INITIAL_PASSWORD: ${ANALYST_INITIAL_PASSWORD:-}
+      AUDITOR_INITIAL_PASSWORD: ${AUDITOR_INITIAL_PASSWORD:-}
+      N8N_INITIAL_PASSWORD: ${N8N_INITIAL_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads_data:/data/uploads
+      - models_registry_data:/data/models_registry
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      documind_net:
+        ipv4_address: 172.28.0.20
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: documind_frontend
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://backend:8000/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    networks:
+      documind_net:
+        ipv4_address: 172.28.0.30
+
+  n8n:
+    image: n8nio/n8n:1.82.4
+    container_name: documind_n8n
+    restart: unless-stopped
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      GENERIC_TIMEZONE: Africa/Casablanca
+      TZ: Africa/Casablanca
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      DOCUMIND_API_URL: http://backend:8000/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n_workflows:/workflows:ro
+    networks:
+      documind_net:
+        ipv4_address: 172.28.0.40
+
+networks:
+  documind_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  postgres_data:
+  uploads_data:
+  models_registry_data:
+  n8n_data:

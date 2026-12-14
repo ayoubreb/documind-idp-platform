@@ -1,0 +1,40 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python / Virtualenvs / Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Runtime storage, local databases & trained model registry
+uploads/
+models_registry/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Excluded documents, data & synthetic dataset generator
+Cahier_des_Charges_Technique_DocuMind_AI-v2.docx
+*.docx
+data/
+datasets/
+datasets/generated/
+datasets/generate_synthetic_docs.py
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,121 @@
+{
+  "name": "DocuMind W2 — Supervision Quotidienne SLA (>48h) & Digest KPIs",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "2b9d4d02-0001-4000-8000-000000000001",
+      "name": "Cron Quotidien 08h30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DOCUMIND_API_URL || 'http://backend:8000/api/v1' }}/auth/login",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "username", "value": "n8n@documind.ai" },
+            { "name": "password", "value": "={{ $env.N8N_SERVICE_PASSWORD || 'N8nServiceDocuMind2026!' }}" }
+          ]
+        }
+      },
+      "id": "2b9d4d02-0002-4000-8000-000000000002",
+      "name": "POST /auth/login",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.DOCUMIND_API_URL || 'http://backend:8000/api/v1' }}/analytics/kpis",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $json.access_token }}" }
+          ]
+        }
+      },
+      "id": "2b9d4d02-0003-4000-8000-000000000003",
+      "name": "GET /analytics/kpis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 180]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.DOCUMIND_API_URL || 'http://backend:8000/api/v1' }}/documents?status=NEEDS_REVIEW&limit=200",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $json.access_token }}" }
+          ]
+        }
+      },
+      "id": "2b9d4d02-0004-4000-8000-000000000004",
+      "name": "GET /documents?status=NEEDS_REVIEW",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = Date.now();\nconst SLA_MS = 48 * 3600 * 1000;\nconst kpis = $('GET /analytics/kpis').first().json;\nconst pending = $('GET /documents?status=NEEDS_REVIEW').first().json.items || [];\nconst overdue = pending.filter(doc => (now - new Date(doc.created_at).getTime()) > SLA_MS);\nreturn [{ json: { kpis, total_pending: pending.length, overdue_count: overdue.length, overdue_docs: overdue } }];"
+      },
+      "id": "2b9d4d02-0005-4000-8000-000000000005",
+      "name": "Filtre JS Dossiers SLA > 48h",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "channel": "#pilotage-conformite-kpis",
+        "text": "=📊 *Digest Quotidien DocuMind AI*\n• Taux STP : *{{ $json.kpis.stp_rate }}%* | Latence moy. : *{{ $json.kpis.avg_latency_ms }} ms*\n• File HITL en attente : *{{ $json.total_pending }}* dont *{{ $json.overdue_count }}* en dépassement SLA (> 48h)."
+      },
+      "id": "2b9d4d02-0006-4000-8000-000000000006",
+      "name": "Envoi Rapport Synthétique & Relance SLA",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1260, 300]
+    }
+  ],
+  "connections": {
+    "Cron Quotidien 08h30": {
+      "main": [[{ "node": "POST /auth/login", "type": "main", "index": 0 }]]
+    },
+    "POST /auth/login": {
+      "main": [
+        [
+          { "node": "GET /analytics/kpis", "type": "main", "index": 0 },
+          { "node": "GET /documents?status=NEEDS_REVIEW", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GET /analytics/kpis": {
+      "main": [[{ "node": "Filtre JS Dossiers SLA > 48h", "type": "main", "index": 0 }]]
+    },
+    "GET /documents?status=NEEDS_REVIEW": {
+      "main": [[{ "node": "Filtre JS Dossiers SLA > 48h", "type": "main", "index": 0 }]]
+    },
+    "Filtre JS Dossiers SLA > 48h": {
+      "main": [[{ "node": "Envoi Rapport Synthétique & Relance SLA", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

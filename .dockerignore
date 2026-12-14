@@ -1,0 +1,16 @@
+.venv
+.git
+.github
+.pytest_cache
+.ruff_cache
+.coverage
+**/__pycache__
+**/*.pyc
+**/*.pyo
+datasets
+notebooks
+tests
+uploads
+models_registry
+*.db
+*.docx
