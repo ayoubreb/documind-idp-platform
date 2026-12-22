@@ -557,17 +557,6 @@ def page_header(eyebrow: str, title: str, description: str = "") -> None:
     apply_theme()
     desc_html = f"<p>{html.escape(description)}</p>" if description else ""
     st.markdown(
-        f"""
-        <div class="dm-hero">
-          <div class="dm-brand-row">
-            <span class="dm-brand-mark">DocuMind</span>
-            <span class="dm-brand-sep">/</span>
-            <span class="dm-eyebrow">{html.escape(eyebrow)}</span>
-          </div>
-          <h1>{html.escape(title)}</h1>
-          {desc_html}
-        </div>
-        """,
         (
             '<div class="dm-hero">'
             '<div class="dm-brand-row">'
@@ -586,12 +575,6 @@ def page_header(eyebrow: str, title: str, description: str = "") -> None:
 def section_title(title: str, hint: str = "") -> None:
     hint_html = f"<span>{html.escape(hint)}</span>" if hint else ""
     st.markdown(
-        f"""
-        <div class="dm-section">
-          <h2>{html.escape(title)}</h2>
-          {hint_html}
-        </div>
-        """,
         f'<div class="dm-section"><h2>{html.escape(title)}</h2>{hint_html}</div>',
         unsafe_allow_html=True,
     )
@@ -608,13 +591,7 @@ def render_status_chip(label: str, kind: str = "neutral") -> None:
 
 def module_cards(items: list[dict[str, str]]) -> None:
     cards = "".join(
-        f"""
-        <div class="dm-module-card">
-          <div class="dm-module-idx">{html.escape(it.get('index', ''))}</div>
-          <h3>{html.escape(it.get('title', ''))}</h3>
-          <p>{html.escape(it.get('blurb', ''))}</p>
-        </div>
-        """(
+        (
             '<div class="dm-module-card">'
             f'<div class="dm-module-idx">{html.escape(it.get("index", ""))}</div>'
             f'<h3>{html.escape(it.get("title", ""))}</h3>'
@@ -628,20 +605,6 @@ def module_cards(items: list[dict[str, str]]) -> None:
 
 def login_brand_panel() -> None:
     st.markdown(
-        """
-        <div class="dm-login-brand">
-          <div class="dm-wordmark">DocuMind</div>
-          <p class="dm-tagline">
-            Contrôle de conformité Procure-to-Pay — extraction documentaire,
-            règles métier et validation humaine sur un même poste.
-          </p>
-          <ul class="dm-login-points">
-            <li><strong>Vision</strong><span>OCR dual, classification et extraction structurée sous contraintes Pydantic.</span></li>
-            <li><strong>Règles</strong><span>Moteur R1–R9, détection de doublons et scoring anti-fraude explicable.</span></li>
-            <li><strong>Audit</strong><span>Journal immuable, HITL et dossiers fournisseurs 360°.</span></li>
-          </ul>
-        </div>
-        """,
         (
             '<div class="dm-login-brand">'
             '<div class="dm-wordmark">DocuMind</div>'
@@ -666,22 +629,10 @@ def sidebar_profile() -> None:
     name = profile.get("full_name") or profile.get("email") or "Utilisateur"
     with st.sidebar:
         st.markdown(
-            """
-            <div class="dm-sidebar-brand">
-              <div class="mark">DocuMind</div>
-              <div class="sub">Conformité Achats</div>
-            </div>
-            """,
             '<div class="dm-sidebar-brand"><div class="mark">DocuMind</div><div class="sub">Conformité Achats</div></div>',
             unsafe_allow_html=True,
         )
         st.markdown(
-            f"""
-            <div class="dm-sidebar-user">
-              <div class="name">{html.escape(str(name))}</div>
-              <div class="role">{html.escape(str(role))}</div>
-            </div>
-            """,
             f'<div class="dm-sidebar-user"><div class="name">{html.escape(str(name))}</div><div class="role">{html.escape(str(role))}</div></div>',
             unsafe_allow_html=True,
         )
