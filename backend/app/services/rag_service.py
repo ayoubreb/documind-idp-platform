@@ -226,8 +226,7 @@ class HybridAuditRAGService:
                     (
                         c
                         for c in other_doc.chunks
-                        if c.chunk_type == "DOCUMENT_SUMMARY"
-                        and c.embedding_model == embedding_model
+                        if c.chunk_type == "DOCUMENT_SUMMARY" and c.embedding_model == embedding_model
                     ),
                     None,
                 )
@@ -243,16 +242,8 @@ class HybridAuditRAGService:
             if cos_sim < threshold:
                 continue
 
-            same_ttc = (
-                cur_ttc is not None
-                and o_ttc is not None
-                and abs(cur_ttc - o_ttc) <= Decimal("0.02")
-            )
-            ref_sim = (
-                float(fuzz.WRatio(cur_ref, o_ref))
-                if (cur_ref and o_ref)
-                else 0.0
-            )
+            same_ttc = cur_ttc is not None and o_ttc is not None and abs(cur_ttc - o_ttc) <= Decimal("0.02")
+            ref_sim = float(fuzz.WRatio(cur_ref, o_ref)) if (cur_ref and o_ref) else 0.0
             close_ref = ref_sim >= 88.0
 
             if not (same_ttc or close_ref):
@@ -367,9 +358,7 @@ class HybridAuditRAGService:
                 currencies.add(cit.currency)
 
             anom_txt = (
-                f" • Anomalies : `{', '.join(cit.anomalies)}`"
-                if cit.anomalies
-                else " • Conformité : `RAS`"
+                f" • Anomalies : `{', '.join(cit.anomalies)}`" if cit.anomalies else " • Conformité : `RAS`"
             )
             amt_txt = (
                 f" • Montant TTC : **{cit.amount_ttc} {cit.currency or ''}**".rstrip()
@@ -384,9 +373,7 @@ class HybridAuditRAGService:
 
         if total_ttc > Decimal("0"):
             cur_label = "/".join(sorted(currencies)) if currencies else "MAD/EUR"
-            lines_out.append(
-                f"\n**Cumul financier TTC des sources citées** : `{total_ttc:.2f} {cur_label}`."
-            )
+            lines_out.append(f"\n**Cumul financier TTC des sources citées** : `{total_ttc:.2f} {cur_label}`.")
         return "\n".join(lines_out)
 
     def query(self, req: RAGQueryRequest) -> RAGQueryResponse:
@@ -431,23 +418,16 @@ class HybridAuditRAGService:
             if rule_filter and rule_filter not in {a.rule_code.upper() for a in doc.anomalies}:
                 continue
 
-            vendor_str = str(
-                _val(payload, "vendor_name") or _val(payload, "account_holder") or ""
-            )
+            vendor_str = str(_val(payload, "vendor_name") or _val(payload, "account_holder") or "")
             if v_filter and (
-                v_filter not in vendor_str.lower()
-                and fuzz.partial_ratio(v_filter, vendor_str.lower()) < 82.0
+                v_filter not in vendor_str.lower() and fuzz.partial_ratio(v_filter, vendor_str.lower()) < 82.0
             ):
                 continue
 
             ttc_dec = _to_decimal(_val(payload, "amount_ttc"))
-            if req.min_amount_ttc is not None and (
-                ttc_dec is None or ttc_dec < req.min_amount_ttc
-            ):
+            if req.min_amount_ttc is not None and (ttc_dec is None or ttc_dec < req.min_amount_ttc):
                 continue
-            if req.max_amount_ttc is not None and (
-                ttc_dec is None or ttc_dec > req.max_amount_ttc
-            ):
+            if req.max_amount_ttc is not None and (ttc_dec is None or ttc_dec > req.max_amount_ttc):
                 continue
 
             self._ensure_doc_indexed(doc, ext)
@@ -457,17 +437,14 @@ class HybridAuditRAGService:
         q_tokens = {
             tok
             for tok in re.findall(r"[a-zA-ZÀ-ÿ0-9]{3,}", req.query.lower())
-            if tok not in {"les", "des", "une", "dans", "pour", "avec", "quel", "quels", "quelles", "sont", "est"}
+            if tok
+            not in {"les", "des", "une", "dans", "pour", "avec", "quel", "quels", "quelles", "sont", "est"}
         }
 
-        scored_chunks: list[
-            tuple[float, Document, dict[str, Any], list[str], DocumentChunk]
-        ] = []
+        scored_chunks: list[tuple[float, Document, dict[str, Any], list[str], DocumentChunk]] = []
 
         for doc, _ext, payload, anom_codes in filtered_docs:
-            best_for_doc: Optional[
-                tuple[float, Document, dict[str, Any], list[str], DocumentChunk]
-            ] = None
+            best_for_doc: Optional[tuple[float, Document, dict[str, Any], list[str], DocumentChunk]] = None
             for chunk in doc.chunks:
                 if chunk.embedding_model == q_embed_model and chunk.embedding:
                     c_vec = chunk.embedding
@@ -482,9 +459,7 @@ class HybridAuditRAGService:
 
                 # Bonus léger sur les chunks granulaires (LINE_ITEM / OCR_PASSAGE) pour des citations précises
                 granularity_bonus = 0.03 if chunk.chunk_type in {"LINE_ITEM", "OCR_PASSAGE"} else 0.0
-                hybrid_score = round(
-                    min(1.0, 0.70 * cos_s + 0.30 * lex_score + granularity_bonus), 4
-                )
+                hybrid_score = round(min(1.0, 0.70 * cos_s + 0.30 * lex_score + granularity_bonus), 4)
 
                 cand_tuple = (hybrid_score, doc, payload, anom_codes, chunk)
                 if best_for_doc is None or hybrid_score > best_for_doc[0]:
@@ -499,9 +474,7 @@ class HybridAuditRAGService:
         citations: list[RAGCitation] = []
         context_blocks: list[str] = []
 
-        for s_idx, (h_score, doc, payload, anom_codes, chunk) in enumerate(
-            top_selected, start=1
-        ):
+        for s_idx, (h_score, doc, payload, anom_codes, chunk) in enumerate(top_selected, start=1):
             vendor_val = _val(payload, "vendor_name") or _val(payload, "account_holder")
             ttc_val = _val(payload, "amount_ttc")
             cur_val = _val(payload, "currency")
@@ -534,16 +507,12 @@ class HybridAuditRAGService:
         llm_answer: Optional[str] = None
         gen_mode = "deterministic-grounded"
         if citations:
-            llm_answer, gen_mode = self._generate_llm_answer(
-                req.query, "\n\n".join(context_blocks)
-            )
+            llm_answer, gen_mode = self._generate_llm_answer(req.query, "\n\n".join(context_blocks))
 
         final_answer = (
             llm_answer
             if llm_answer
-            else self._build_deterministic_answer(
-                req.query, citations, len(filtered_docs)
-            )
+            else self._build_deterministic_answer(req.query, citations, len(filtered_docs))
         )
 
         return RAGQueryResponse(
@@ -558,11 +527,7 @@ class HybridAuditRAGService:
 
     def reindex_all_documents(self) -> dict[str, Any]:
         """Ré-indexe tous les documents traités en base dans document_chunks."""
-        docs = list(
-            self.db.scalars(
-                select(Document).where(Document.status != DocStatus.PENDING)
-            ).all()
-        )
+        docs = list(self.db.scalars(select(Document).where(Document.status != DocStatus.PENDING)).all())
         indexed = 0
         model_used = "none"
         for doc in docs:
@@ -570,9 +535,7 @@ class HybridAuditRAGService:
                 continue
             ext = doc.extractions[0]
             payload = ext.validated_data or ext.extracted_data or {}
-            _, model_used = self.build_and_store_chunks(
-                doc, ext.raw_ocr_text or "", payload
-            )
+            _, model_used = self.build_and_store_chunks(doc, ext.raw_ocr_text or "", payload)
             indexed += 1
         self.db.commit()
         return {"indexed_documents": indexed, "embedding_model": model_used}

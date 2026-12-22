@@ -18,6 +18,7 @@ for p in (str(ROOT_DIR), str(BACKEND_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from ai_pipeline.classifier import _validate_safe_path  # noqa: E402
 from app.services.active_learning import STPMetaCalibrator  # noqa: E402
 from app.services.anomaly_ml import (  # noqa: E402
     _HybridFraudEngine,
@@ -34,13 +35,15 @@ def run_stage2_calibration(
     seed: int = 42,
 ) -> dict[str, Any]:
     """Exécute la calibration Conformal STP sur OOF et l'évaluation CV sans fuite de FraudMLDetector."""
+    safe_oof_csv = _validate_safe_path(oof_csv)
     calibrator = STPMetaCalibrator(alpha=0.10)
-    stp_metrics = calibrator.fit_from_oof_predictions(oof_csv_path=oof_csv, seed=seed)
+    stp_metrics = calibrator.fit_from_oof_predictions(oof_csv_path=safe_oof_csv, seed=seed)
 
     if fraud_csv is not None:
-        x_ext, y_ext, ts_ext = load_tabular_fraud_csv(fraud_csv)
+        safe_fraud_csv = _validate_safe_path(fraud_csv)
+        x_ext, y_ext, ts_ext = load_tabular_fraud_csv(safe_fraud_csv)
         fraud_engine = _HybridFraudEngine(x_data=x_ext, y_data=y_ext, created_at=ts_ext, seed=seed)
-        fraud_source = str(fraud_csv)
+        fraud_source = str(safe_fraud_csv)
     else:
         fraud_engine = _HybridFraudEngine(seed=seed)
         fraud_source = "temporal_6m_3000rows_8pct_v3"
@@ -68,16 +71,18 @@ def run_stage2_calibration(
         },
     }
 
-    report_path = Path(report_out)
+    report_path = _validate_safe_path(report_out)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     if save_models:
-        reg_dir = Path(out_dir)
+        reg_dir = _validate_safe_path(out_dir)
         reg_dir.mkdir(parents=True, exist_ok=True)
-        with (reg_dir / "stp_meta_calibrator.pkl").open("wb") as fh:
+        cal_pkl_path = _validate_safe_path(reg_dir / "stp_meta_calibrator.pkl")
+        cal_report_path = _validate_safe_path(reg_dir / "stage2_calibration_report.json")
+        with cal_pkl_path.open("wb") as fh:
             pickle.dump(calibrator, fh)
-        (reg_dir / "stage2_calibration_report.json").write_text(
+        cal_report_path.write_text(
             json.dumps(report, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )

@@ -17,9 +17,7 @@ router = APIRouter(prefix="/rag", tags=["rag-auditor"])
 @router.post("/query", response_model=RAGQueryResponse)
 def query_audit_rag(
     payload: RAGQueryRequest,
-    _user: User = Depends(
-        require_roles([UserRole.AUDITOR, UserRole.ANALYST, UserRole.ADMIN])
-    ),
+    _user: User = Depends(require_roles([UserRole.AUDITOR, UserRole.ANALYST, UserRole.ADMIN])),
     db: Session = Depends(get_db),
 ) -> RAGQueryResponse:
     """Interroge la base documentaire par recherche hybride (filtres SQL + embeddings vectoriels) avec citations vérifiées."""

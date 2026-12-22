@@ -151,9 +151,7 @@ with f_col4:
 listing = client.list_documents(
     status=None if status_opt == "TOUS" else status_opt,
     doc_type=None if type_opt == "TOUTES" else type_opt,
-    has_anomaly=(
-        True if anom_opt == "Avec anomalies" else (False if anom_opt == "Sans anomalie" else None)
-    ),
+    has_anomaly=(True if anom_opt == "Avec anomalies" else (False if anom_opt == "Sans anomalie" else None)),
     vendor=vendor_query or None,
     limit=100,
 )

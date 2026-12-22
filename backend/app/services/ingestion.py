@@ -75,9 +75,7 @@ class IngestionService:
         suffix = Path(filename).suffix.lower()
         content_type = (upload.content_type or "").lower()
 
-        if suffix not in ALLOWED_EXTENSIONS or (
-            content_type and content_type not in ALLOWED_CONTENT_TYPES
-        ):
+        if suffix not in ALLOWED_EXTENSIONS or (content_type and content_type not in ALLOWED_CONTENT_TYPES):
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
                 detail="Format non supporté. Seuls les fichiers PDF, PNG et JPG sont autorisés.",
@@ -108,9 +106,7 @@ class IngestionService:
             )
 
         sha256_hex = hasher.hexdigest()
-        existing = self.db.scalar(
-            select(Document).where(Document.file_hash_sha256 == sha256_hex)
-        )
+        existing = self.db.scalar(select(Document).where(Document.file_hash_sha256 == sha256_hex))
         if existing is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -211,9 +207,7 @@ class IngestionService:
             images_png=vlm_page_pngs,
             few_shot_prompt=fs_ctx.format_prompt_block(),
         )
-        extraction_out.data, applied_hints = al_service.apply_vendor_memory_hints(
-            extraction_out.data, fs_ctx
-        )
+        extraction_out.data, applied_hints = al_service.apply_vendor_memory_hints(extraction_out.data, fs_ctx)
 
         # 5. Moteur de règles déterministes R1–R5 + Forensique R9 + Dossier 360° (R7–R8) + ML Anti-Fraude & SHAP
         compliance_report = ComplianceEngine(self.db).evaluate(
@@ -226,11 +220,7 @@ class IngestionService:
         # 5b. Forensique documentaire (ELA OpenCV + structure/polices PDF)
         forensic_report = analyze_document_forensics(doc.file_path)
         if forensic_report.is_suspicious:
-            f_sev = (
-                Severity.CRITICAL
-                if forensic_report.tamper_score >= 0.75
-                else Severity.MEDIUM
-            )
+            f_sev = Severity.CRITICAL if forensic_report.tamper_score >= 0.75 else Severity.MEDIUM
             f_reasons = (
                 " ".join(forensic_report.metadata_flags[:2])
                 if forensic_report.metadata_flags
@@ -333,11 +323,7 @@ class IngestionService:
             self.db.delete(old_ext)
         self.db.flush()
 
-        is_stp = (
-            doc_type_enum != DocType.AUTRE
-            and not has_critical
-            and s_global >= settings.stp_threshold
-        )
+        is_stp = doc_type_enum != DocType.AUTRE and not has_critical and s_global >= settings.stp_threshold
         new_status = DocStatus.AUTO_VALIDATED if is_stp else DocStatus.NEEDS_REVIEW
 
         doc.doc_type = doc_type_enum
@@ -459,9 +445,7 @@ class IngestionService:
             for seg in segments:
                 seg_bytes = Path(seg.output_path).read_bytes()
                 sha256_hex = hashlib.sha256(seg_bytes).hexdigest()
-                existing = self.db.scalar(
-                    select(Document).where(Document.file_hash_sha256 == sha256_hex)
-                )
+                existing = self.db.scalar(select(Document).where(Document.file_hash_sha256 == sha256_hex))
                 if existing is not None:
                     ingested_segments.append(
                         {
@@ -555,9 +539,7 @@ class ValidationService:
 
         latest_ext: Optional[Extraction] = doc.extractions[0] if doc.extractions else None
         previous_data: dict[str, Any] = (
-            (latest_ext.validated_data or latest_ext.extracted_data)
-            if latest_ext is not None
-            else {}
+            (latest_ext.validated_data or latest_ext.extracted_data) if latest_ext is not None else {}
         )
 
         before_snapshot = {
@@ -585,11 +567,7 @@ class ValidationService:
         if latest_ext is not None:
             latest_ext.validated_data = payload.validated_data
 
-        new_status = (
-            DocStatus.VALIDATED
-            if payload.decision == "VALIDATED"
-            else DocStatus.REJECTED
-        )
+        new_status = DocStatus.VALIDATED if payload.decision == "VALIDATED" else DocStatus.REJECTED
         doc.status = new_status
 
         if payload.decision == "REJECTED":

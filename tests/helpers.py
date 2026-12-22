@@ -12,9 +12,7 @@ def build_valid_iban(country: str, bban: str) -> str:
     """Calcule la clé de contrôle ISO 13616 Modulo 97 exacte pour produire un IBAN 100% valide."""
     clean_bban = "".join(ch for ch in bban.upper() if ch.isalnum())
     rearranged = clean_bban + country.upper() + "00"
-    digits = "".join(
-        ch if ch.isdigit() else str(ord(ch) - ord("A") + 10) for ch in rearranged
-    )
+    digits = "".join(ch if ch.isdigit() else str(ord(ch) - ord("A") + 10) for ch in rearranged)
     check = 98 - (int(digits) % 97)
     return f"{country.upper()}{check:02d}{clean_bban}"
 

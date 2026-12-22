@@ -174,7 +174,9 @@ def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], li
         combined_sw = f"{producer} {creator}".lower()
         for sw in SUSPICIOUS_PDF_SOFTWARE:
             if sw in combined_sw:
-                meta_flags.append(f"Logiciel d'édition graphique détecté dans les métadonnées PDF : '{producer or creator}'.")
+                meta_flags.append(
+                    f"Logiciel d'édition graphique détecté dans les métadonnées PDF : '{producer or creator}'."
+                )
                 meta_risk = max(meta_risk, 0.72)
                 break
 
@@ -236,12 +238,20 @@ def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], li
                         page_spans.append(sp)
 
             # Regrouper les spans situés sur la même ligne visuelle (tolérance verticale 6pt sur la baseline/bas de boîte)
-            page_spans.sort(key=lambda s: (float((s.get("bbox") or (0, 0, 0, 0))[3]), float((s.get("bbox") or (0, 0, 0, 0))[0])))
+            page_spans.sort(
+                key=lambda s: (
+                    float((s.get("bbox") or (0, 0, 0, 0))[3]),
+                    float((s.get("bbox") or (0, 0, 0, 0))[0]),
+                )
+            )
             visual_rows: list[list[dict[str, Any]]] = []
             for sp in page_spans:
                 sb = sp.get("bbox") or (0.0, 0.0, pw, ph)
                 y_ref = float(sb[3])
-                if visual_rows and abs(y_ref - float((visual_rows[-1][0].get("bbox") or (0, 0, 0, 0))[3])) <= 6.0:
+                if (
+                    visual_rows
+                    and abs(y_ref - float((visual_rows[-1][0].get("bbox") or (0, 0, 0, 0))[3])) <= 6.0
+                ):
                     visual_rows[-1].append(sp)
                 else:
                     visual_rows.append([sp])
@@ -257,10 +267,7 @@ def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], li
                     financial_lines.append((row_spans, (min(xs0), min(ys0), max(xs1), max(ys1))))
 
             for spans, lb in financial_lines:
-                line_fonts = {
-                    str(sp.get("font") or "").split("+")[-1].split("-")[0].lower()
-                    for sp in spans
-                }
+                line_fonts = {str(sp.get("font") or "").split("+")[-1].split("-")[0].lower() for sp in spans}
                 line_sizes = [round(float(sp.get("size") or 10.0), 1) for sp in spans]
                 # Si une même ligne "Total TTC : 14800.00" mélange 2 familles de polices distinctes ou un saut de taille > 2.5pt
                 if len(line_fonts) >= 2 or (
@@ -290,9 +297,7 @@ def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], li
                     ):
                         # Ignorer si c'est simplement la variante Bold de la même famille principale
                         base_families = {
-                            k.split("-")[0].lower()
-                            for k, cnt in all_doc_fonts.items()
-                            if cnt >= 2
+                            k.split("-")[0].lower() for k, cnt in all_doc_fonts.items() if cnt >= 2
                         }
                         if base_families and f_clean.split("-")[0].lower() not in base_families:
                             font_risk = max(font_risk, 0.75)

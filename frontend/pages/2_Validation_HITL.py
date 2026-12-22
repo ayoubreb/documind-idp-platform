@@ -37,7 +37,9 @@ if not items:
     st.stop()
 
 doc_map = {
-    f"[{it['status']}] {it['filename']} ({it['doc_type'] or 'N/A'} · S={it['global_confidence'] or 0:.2f})": it["id"]
+    f"[{it['status']}] {it['filename']} ({it['doc_type'] or 'N/A'} · S={it['global_confidence'] or 0:.2f})": it[
+        "id"
+    ]
     for it in items
 }
 id_to_index = {doc_id: idx for idx, doc_id in enumerate(doc_map.values())}
@@ -52,9 +54,7 @@ doc_info = detail["document"]
 extraction = detail.get("extraction")
 anomalies = detail.get("anomalies", [])
 source_data: dict[str, Any] = (
-    (extraction.get("validated_data") or extraction.get("extracted_data") or {})
-    if extraction
-    else {}
+    (extraction.get("validated_data") or extraction.get("extracted_data") or {}) if extraction else {}
 )
 
 col_preview, col_form = st.columns([1.15, 1], gap="large")
@@ -71,9 +71,7 @@ with col_preview:
     with ctrl_c1:
         page_idx = 0
         if page_count > 1:
-            page_idx = int(
-                st.number_input("Page", min_value=1, max_value=page_count, value=1, step=1) - 1
-            )
+            page_idx = int(st.number_input("Page", min_value=1, max_value=page_count, value=1, step=1) - 1)
         else:
             st.caption("Page 1 / 1")
     with ctrl_c2:
@@ -107,9 +105,7 @@ with col_preview:
             )
             st.image(png_bytes, use_container_width=True)
             if show_bboxes:
-                st.caption(
-                    "Vert ≥ 0,85 · Orange < 0,85 (à vérifier) · Accent = champ ciblé"
-                )
+                st.caption("Vert ≥ 0,85 · Orange < 0,85 (à vérifier) · Accent = champ ciblé")
     except Exception as exc:
         st.warning(f"Aperçu image indisponible : {exc}")
 
@@ -271,20 +267,14 @@ with col_form:
             st.divider()
             st.markdown("##### Lignes d'articles")
             raw_items: list[dict[str, Any]] = (
-                source_data.get("line_items")
-                if isinstance(source_data.get("line_items"), list)
-                else []
+                source_data.get("line_items") if isinstance(source_data.get("line_items"), list) else []
             )
             df_rows = [
                 {
                     "description": str(it.get("description", "")),
                     "quantity": float(it.get("quantity", 1.0) or 1.0),
                     "unit_price_ht": float(it.get("unit_price_ht", 0.0) or 0.0),
-                    "tva_rate": (
-                        float(it["tva_rate"])
-                        if it.get("tva_rate") not in (None, "")
-                        else None
-                    ),
+                    "tva_rate": (float(it["tva_rate"]) if it.get("tva_rate") not in (None, "") else None),
                     "line_total_ht": float(it.get("line_total_ht", 0.0) or 0.0),
                 }
                 for it in raw_items
@@ -383,9 +373,7 @@ with col_form:
             if approve_clicked or reject_clicked:
                 decision = "VALIDATED" if approve_clicked else "REJECTED"
                 corr_type = (
-                    selected_doc_type
-                    if selected_doc_type != (doc_info.get("doc_type") or "AUTRE")
-                    else None
+                    selected_doc_type if selected_doc_type != (doc_info.get("doc_type") or "AUTRE") else None
                 )
                 try:
                     res = client.validate_document(
@@ -396,8 +384,7 @@ with col_form:
                         corrected_doc_type=corr_type,
                     )
                     st.success(
-                        f"Décision `{res['status']}` enregistrée "
-                        f"(Audit Log : `{res['audit_log_id']}`)."
+                        f"Décision `{res['status']}` enregistrée " f"(Audit Log : `{res['audit_log_id']}`)."
                     )
                     st.rerun()
                 except httpx.HTTPStatusError as exc:

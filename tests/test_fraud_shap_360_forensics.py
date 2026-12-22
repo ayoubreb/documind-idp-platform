@@ -94,9 +94,7 @@ def test_exact_shap_additivity_and_fraud_ml_scoring() -> None:
         c["shap_value"] for c in fraud_analysis["shap_contributions"]
     )
     assert abs(shap_sum_fraud - fraud_analysis["fraud_risk_score"]) < 1e-3
-    positive_features = {
-        c["feature"] for c in fraud_analysis["shap_contributions"] if c["shap_value"] > 0.05
-    }
+    positive_features = {c["feature"] for c in fraud_analysis["shap_contributions"] if c["shap_value"] > 0.05}
     assert "iban_novelty_flag" in positive_features or "forensic_tamper_score" in positive_features
 
 

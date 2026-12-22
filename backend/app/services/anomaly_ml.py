@@ -137,11 +137,7 @@ class StatisticalAnomalyDetector:
             if vendor and _norm_str(_val(payload, "vendor_name")) == vendor:
                 vendor_amounts.append(pt)
 
-        selected = (
-            vendor_amounts
-            if len(vendor_amounts) >= self.MIN_HISTORY_SAMPLES
-            else global_amounts
-        )
+        selected = vendor_amounts if len(vendor_amounts) >= self.MIN_HISTORY_SAMPLES else global_amounts
         if len(selected) < self.MIN_HISTORY_SAMPLES:
             return None
 
@@ -248,16 +244,18 @@ def _generate_calibration_dataset(
     for _ in range(n_hard_legit):
         m = _pick_month()
         drift = (m - 1) * 0.008
-        rows.append([
-            float(np.clip(rng.normal(1.08 + drift, 0.13), 0.85, 1.45)),
-            float(rng.uniform(2.0, 16.0)),
-            float(rng.choice([1.0, 2.0, 3.0, 4.0])),
-            float(rng.choice([0.0, 0.35, 1.0], p=[0.42, 0.30, 0.28])),
-            float(rng.choice([0.0, 0.35, 0.75], p=[0.35, 0.35, 0.30])),
-            float(rng.choice([0.0, 0.35, 0.60], p=[0.55, 0.30, 0.15])),
-            float(rng.uniform(0.20, 0.62)),
-            float(rng.uniform(0.14, 0.50)),
-        ])
+        rows.append(
+            [
+                float(np.clip(rng.normal(1.08 + drift, 0.13), 0.85, 1.45)),
+                float(rng.uniform(2.0, 16.0)),
+                float(rng.choice([1.0, 2.0, 3.0, 4.0])),
+                float(rng.choice([0.0, 0.35, 1.0], p=[0.42, 0.30, 0.28])),
+                float(rng.choice([0.0, 0.35, 0.75], p=[0.35, 0.35, 0.30])),
+                float(rng.choice([0.0, 0.35, 0.60], p=[0.55, 0.30, 0.15])),
+                float(rng.uniform(0.20, 0.62)),
+                float(rng.uniform(0.14, 0.50)),
+            ]
+        )
         labels.append(0)
         timestamps.append(_sample_timestamp(m))
 
@@ -270,64 +268,72 @@ def _generate_calibration_dataset(
     # Typologie 1 : BEC / Fraude au faux RIB
     for _ in range(t1):
         m = _pick_month()
-        rows.append([
-            float(np.clip(rng.normal(1.06, 0.16), 0.85, 1.60)),
-            float(rng.uniform(0.0, 8.0)),
-            float(rng.choice([0.0, 1.0, 2.0])),
-            float(rng.choice([0.35, 1.0], p=[0.18, 0.82])),
-            float(rng.choice([0.35, 0.80, 1.0])),
-            float(rng.choice([0.0, 0.40])),
-            float(rng.uniform(0.12, 0.65)),
-            float(rng.uniform(0.06, 0.38)),
-        ])
+        rows.append(
+            [
+                float(np.clip(rng.normal(1.06, 0.16), 0.85, 1.60)),
+                float(rng.uniform(0.0, 8.0)),
+                float(rng.choice([0.0, 1.0, 2.0])),
+                float(rng.choice([0.35, 1.0], p=[0.18, 0.82])),
+                float(rng.choice([0.35, 0.80, 1.0])),
+                float(rng.choice([0.0, 0.40])),
+                float(rng.uniform(0.12, 0.65)),
+                float(rng.uniform(0.06, 0.38)),
+            ]
+        )
         labels.append(1)
         timestamps.append(_sample_timestamp(m))
 
     # Typologie 2 : Falsification visuelle / ELA élevé
     for _ in range(t2):
         m = _pick_month()
-        rows.append([
-            float(rng.uniform(0.98, 2.25)),
-            float(rng.uniform(0.0, 25.0)),
-            float(rng.choice([0.0, 1.0, 2.0])),
-            float(rng.choice([0.0, 0.35, 1.0])),
-            float(rng.choice([0.0, 0.25, 0.80])),
-            float(rng.choice([0.0, 0.50])),
-            float(rng.uniform(0.48, 0.98)),
-            float(rng.uniform(0.08, 0.45)),
-        ])
+        rows.append(
+            [
+                float(rng.uniform(0.98, 2.25)),
+                float(rng.uniform(0.0, 25.0)),
+                float(rng.choice([0.0, 1.0, 2.0])),
+                float(rng.choice([0.0, 0.35, 1.0])),
+                float(rng.choice([0.0, 0.25, 0.80])),
+                float(rng.choice([0.0, 0.50])),
+                float(rng.uniform(0.48, 0.98)),
+                float(rng.uniform(0.08, 0.45)),
+            ]
+        )
         labels.append(1)
         timestamps.append(_sample_timestamp(m))
 
     # Typologie 3 : Surfacturation & Invoice Splitting
     for _ in range(t3):
         m = _pick_month()
-        rows.append([
-            float(rng.uniform(1.15, 3.25)),
-            float(rng.uniform(8.5, 78.0)),
-            float(rng.uniform(2.0, 7.0)),
-            float(rng.choice([0.0, 0.35])),
-            float(rng.choice([0.0, 0.45, 0.85])),
-            float(rng.choice([0.0, 0.40, 0.85])),
-            float(rng.uniform(0.04, 0.36)),
-            float(rng.uniform(0.05, 0.36)),
-        ])
+        rows.append(
+            [
+                float(rng.uniform(1.15, 3.25)),
+                float(rng.uniform(8.5, 78.0)),
+                float(rng.uniform(2.0, 7.0)),
+                float(rng.choice([0.0, 0.35])),
+                float(rng.choice([0.0, 0.45, 0.85])),
+                float(rng.choice([0.0, 0.40, 0.85])),
+                float(rng.uniform(0.04, 0.36)),
+                float(rng.uniform(0.05, 0.36)),
+            ]
+        )
         labels.append(1)
         timestamps.append(_sample_timestamp(m))
 
     # Typologie 4 : Fraude furtive / facture coquille
     for _ in range(t4):
         m = _pick_month()
-        rows.append([
-            float(rng.uniform(1.08, 2.10)),
-            float(rng.uniform(5.0, 28.0)),
-            float(rng.choice([1.0, 2.0, 3.0, 4.0])),
-            float(rng.choice([0.0, 0.35, 1.0])),
-            float(rng.uniform(0.35, 0.95)),
-            float(rng.uniform(0.30, 0.90)),
-            float(rng.uniform(0.20, 0.62)),
-            float(rng.uniform(0.18, 0.60)),
-        ])
+        rows.append(
+            [
+                float(rng.uniform(1.08, 2.10)),
+                float(rng.uniform(5.0, 28.0)),
+                float(rng.choice([1.0, 2.0, 3.0, 4.0])),
+                float(rng.choice([0.0, 0.35, 1.0])),
+                float(rng.uniform(0.35, 0.95)),
+                float(rng.uniform(0.30, 0.90)),
+                float(rng.uniform(0.20, 0.62)),
+                float(rng.uniform(0.18, 0.60)),
+            ]
+        )
         labels.append(1)
         timestamps.append(_sample_timestamp(m))
 
@@ -742,16 +748,10 @@ class FraudMLDetector:
         finding: Optional[ComplianceFinding] = None
         if risk_score >= self.ALERT_MEDIUM_THRESHOLD:
             top_drivers = [
-                f"{c['label']} (+{c['shap_value']:.2f})"
-                for c in contributions
-                if c["shap_value"] > 0.02
+                f"{c['label']} (+{c['shap_value']:.2f})" for c in contributions if c["shap_value"] > 0.02
             ][:2]
             drivers_txt = ", ".join(top_drivers) if top_drivers else "profil multivarié atypique"
-            sev = (
-                Severity.CRITICAL
-                if risk_score >= self.ALERT_CRITICAL_THRESHOLD
-                else Severity.MEDIUM
-            )
+            sev = Severity.CRITICAL if risk_score >= self.ALERT_CRITICAL_THRESHOLD else Severity.MEDIUM
             finding = ComplianceFinding(
                 rule_code="ML_FRAUD_RISK_HIGH",
                 severity=sev,

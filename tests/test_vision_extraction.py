@@ -149,7 +149,11 @@ def test_vlm_multimodal_payload_gemini_and_ollama_fallback() -> None:
         captured_gemini["payload"] = json
         captured_gemini["params"] = params
         return _DummyResp(
-            {"candidates": [{"content": {"parts": [{"text": '{"doc_type": "FACTURE", "confidence": 0.97}'}]}}]}
+            {
+                "candidates": [
+                    {"content": {"parts": [{"text": '{"doc_type": "FACTURE", "confidence": 0.97}'}]}}
+                ]
+            }
         )
 
     with patch("httpx.Client.post", new=_mock_gemini_post):

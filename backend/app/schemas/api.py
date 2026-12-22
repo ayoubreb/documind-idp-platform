@@ -44,7 +44,7 @@ class PurchaseOrderCreate(BaseModel):
 
     po_number: str = Field(..., min_length=2, max_length=64)
     vendor_name: str = Field(..., min_length=2, max_length=255)
-    vendor_tax_id: Optional[str] = Field(None, max_length=32)
+    vendor_tax_id: Optional[str] = Field(default=None, max_length=32)
     expected_amount_ttc: Decimal = Field(..., ge=Decimal("0.00"))
     currency: str = Field("MAD", min_length=3, max_length=3)
     status: str = "OPEN"
@@ -56,7 +56,7 @@ class PurchaseOrderRead(BaseModel):
     id: UUID
     po_number: str
     vendor_name: str
-    vendor_tax_id: Optional[str]
+    vendor_tax_id: Optional[str] = None
     expected_amount_ttc: Decimal
     currency: str
     status: str
@@ -100,11 +100,11 @@ class DocumentSummary(BaseModel):
     id: UUID
     filename: str
     file_hash_sha256: str
-    doc_type: Optional[DocType]
-    classif_confidence: Optional[float]
-    global_confidence: Optional[float]
+    doc_type: Optional[DocType] = None
+    classif_confidence: Optional[float] = None
+    global_confidence: Optional[float] = None
     status: DocStatus
-    processing_time_ms: Optional[int]
+    processing_time_ms: Optional[int] = None
     anomaly_count: int = 0
     critical_anomaly_count: int = 0
     vendor_name: Optional[str] = None
@@ -125,7 +125,7 @@ class ExtractionRead(BaseModel):
     raw_ocr_text: str
     ocr_engine: str
     extracted_data: dict[str, Any]
-    validated_data: Optional[dict[str, Any]]
+    validated_data: Optional[dict[str, Any]] = None
     fraud_analysis: Optional[dict[str, Any]] = None
     model_version: str
     created_at: datetime
@@ -139,14 +139,14 @@ class AuditLogRead(BaseModel):
     user_id: UUID
     user_email: Optional[str] = None
     action: AuditAction
-    before_state: Optional[dict[str, Any]]
+    before_state: Optional[dict[str, Any]] = None
     after_state: dict[str, Any]
     timestamp: datetime
 
 
 class DocumentDetailResponse(BaseModel):
     document: DocumentSummary
-    extraction: Optional[ExtractionRead]
+    extraction: Optional[ExtractionRead] = None
     anomalies: list[AnomalyItem]
     preview_url: str
     audit_history: list[AuditLogRead]
@@ -199,7 +199,7 @@ class RAGCitation(BaseModel):
     source_index: int
     document_id: UUID
     filename: str
-    doc_type: Optional[DocType]
+    doc_type: Optional[DocType] = None
     status: DocStatus
     vendor_name: Optional[str] = None
     amount_ttc: Optional[str] = None

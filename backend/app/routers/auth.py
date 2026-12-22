@@ -26,6 +26,7 @@ from app.schemas.api import (
     UserCreate,
     UserRead,
 )
+
 _login_attempts: dict[str, deque[float]] = defaultdict(deque)
 
 router = APIRouter(tags=["auth"])
@@ -116,9 +117,7 @@ def list_purchase_orders(
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[PurchaseOrder]:
-    return list(
-        db.scalars(select(PurchaseOrder).order_by(PurchaseOrder.po_number.asc())).all()
-    )
+    return list(db.scalars(select(PurchaseOrder).order_by(PurchaseOrder.po_number.asc())).all())
 
 
 @admin_router.post(
@@ -131,9 +130,7 @@ def create_purchase_order(
     _admin: User = Depends(require_roles([UserRole.ADMIN])),
     db: Session = Depends(get_db),
 ) -> PurchaseOrder:
-    if db.scalar(
-        select(PurchaseOrder).where(PurchaseOrder.po_number == payload.po_number)
-    ) is not None:
+    if db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == payload.po_number)) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Le bon de commande '{payload.po_number}' existe déjà.",

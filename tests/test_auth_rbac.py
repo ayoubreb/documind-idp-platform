@@ -78,9 +78,7 @@ def test_rbac_auditor_forbidden_on_upload_validate_and_admin(
     assert adm_resp.status_code == 403
 
 
-def test_admin_can_manage_users_and_stp_threshold(
-    client: TestClient, admin_headers: dict[str, str]
-) -> None:
+def test_admin_can_manage_users_and_stp_threshold(client: TestClient, admin_headers: dict[str, str]) -> None:
     create_resp = client.post(
         "/api/v1/admin/users",
         headers=admin_headers,

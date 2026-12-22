@@ -81,10 +81,7 @@ class GeminiLLMProvider(LLMProvider):
         if not self.api_key:
             raise RuntimeError("GEMINI_API_KEY non configurée.")
 
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent"
-        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/" f"{self.model}:generateContent"
         prompt_with_schema = (
             f"{user_prompt}\n\nSchéma JSON strict attendu :\n"
             f"{json.dumps(json_schema, ensure_ascii=False)}"
@@ -264,7 +261,9 @@ class RegexSpacyExtractor:
                 self._nlp = None
         return self._nlp
 
-    def _find(self, pattern: str, text: str, flags: int = re.IGNORECASE) -> tuple[Optional[str], Optional[str]]:
+    def _find(
+        self, pattern: str, text: str, flags: int = re.IGNORECASE
+    ) -> tuple[Optional[str], Optional[str]]:
         m = re.search(pattern, text, flags)
         if not m:
             return None, None
@@ -296,13 +295,14 @@ class RegexSpacyExtractor:
 
     def _extract_iban(self, text: str) -> tuple[Optional[str], Optional[str]]:
         m = re.search(
-            r"IBAN\s*[:\-]?\s*([A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){3,7}(?:[\s\-]?[A-Z0-9]{1,4})?)",
+            r"IBAN(?:[ \t]{0,4}[:\-])?[ \t]{0,4}"
+            r"([A-Z]{2}\d{2}(?:[ \-]?[A-Z0-9]{4}){3,7}(?:[ \-]?[A-Z0-9]{1,3})?)",
             text,
             re.IGNORECASE,
         )
         if not m:
             m = re.search(
-                r"\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){4,7})\b",
+                r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){4,7})\b",
                 text,
             )
         if not m:
@@ -320,7 +320,11 @@ class RegexSpacyExtractor:
         return cur, m.group(0).strip()
 
     def _extract_tax_id(self, text: str) -> tuple[Optional[str], Optional[str]]:
-        m = re.search(r"(?:ICE|SIRET)\s*[:\-]?\s*(\d[\d\s]{12,17}\d)", text, re.IGNORECASE)
+        m = re.search(
+            r"(?:ICE|SIRET)(?:[ \t]{0,4}[:\-])?[ \t]{0,4}(\d[\d ]{12,17}\d)",
+            text,
+            re.IGNORECASE,
+        )
         if not m:
             return None, None
         digits = re.sub(r"\s+", "", m.group(1))
@@ -338,33 +342,42 @@ class RegexSpacyExtractor:
         return {}
 
     def _extract_invoice(self, text: str) -> dict[str, Any]:
+        sep = r"(?:[ \t]{0,4}[:\-])?[ \t]{0,4}"
+        req_sep = r"[ \t]{0,4}[:\-][ \t]{0,4}"
+        amt = r"(\d[\d \u00a0]{0,18}[.,]\d{2})"
+        date_pat = r"(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})"
+
         inv_no, inv_q = self._find(
-            r"(?:Facture\s*(?:N[°oº.]?|Num[ée]ro|#)?|INVOICE\s*(?:NO|#)?)\s*[:\-]?\s*((?=[A-Z0-9\-/]*\d)[A-Z0-9][A-Z0-9\-/]{2,28})",
+            r"(?:Facture(?:[ \t]{0,4}(?:N[°oº.]?|Num[ée]ro|#))?|INVOICE(?:[ \t]{0,4}(?:NO|#))?)"
+            + sep
+            + r"((?=[A-Z0-9\-/]{0,28}\d)[A-Z0-9][A-Z0-9\-/]{2,28})",
             text,
         )
         iss_raw, iss_q = self._find(
-            r"(?:Date(?:\s+d['’\s]?[ée]mission|\s+facture)?)\s*[:\-]?\s*(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})",
+            r"(?:Date(?:[ \t]{1,4}d['’ ]?[ée]mission|[ \t]{1,4}facture)?)" + sep + date_pat,
             text,
         )
         due_raw, due_q = self._find(
-            r"(?:[ÉE]ch[ée]ance|Date\s+d['’\s]?[ée]ch[ée]ance)\s*[:\-]?\s*(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})",
+            r"(?:[ÉE]ch[ée]ance|Date[ \t]{1,4}d['’ ]?[ée]ch[ée]ance)" + sep + date_pat,
             text,
         )
         vendor, vendor_q = self._extract_vendor(text)
         tax_id, tax_q = self._extract_tax_id(text)
         po_ref, po_q = self._find(
-            r"(?:R[ée]f\.?\s*(?:Bon\s+de\s+)?Commande|Commande|PO(?:\s*Ref)?)\s*[:\-]?\s*(PO-[A-Z0-9\-]+|BC-[A-Z0-9\-]+)",
+            r"(?:R[ée]f\.?[ \t]{0,4}(?:Bon[ \t]{1,4}de[ \t]{1,4})?Commande|Commande|PO(?:[ \t]{1,4}Ref)?)"
+            + sep
+            + r"((?:PO|BC)-[A-Z0-9\-]{2,32})",
             text,
         )
         ht_raw, ht_q = self._find(
-            r"^\s*(?:Total\s+HT|Montant\s+HT|Base\s+HT)\s*[:\-]?\s*([\d\s\u00a0]+[.,]\d{2})",
+            r"^[ \t]{0,8}(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT|Base[ \t]{1,4}HT)" + sep + amt,
             text,
             flags=re.IGNORECASE | re.MULTILINE,
         )
         if not ht_raw:
             ht_matches = list(
                 re.finditer(
-                    r"(?:Total\s+HT|Montant\s+HT|Base\s+HT)\s*[:\-]?\s*([\d\s\u00a0]+[.,]\d{2})",
+                    r"(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT|Base[ \t]{1,4}HT)" + sep + amt,
                     text,
                     re.IGNORECASE,
                 )
@@ -373,15 +386,19 @@ class RegexSpacyExtractor:
                 ht_raw = ht_matches[-1].group(1).strip()
                 ht_q = ht_matches[-1].group(0).strip()
         tva_rate_raw, tva_rate_q = self._find(
-            r"TVA\s*\(?(\d{1,2}(?:[.,]\d{1,2})?)\s*%\)?",
+            r"TVA[ \t]{0,4}\(?(\d{1,2}(?:[.,]\d{1,2})?)[ \t]{0,2}%\)?",
             text,
         )
         tva_raw, tva_q = self._find(
-            r"(?:Montant\s+TVA|TVA(?:\s*\(?\d{1,2}(?:[.,]\d{1,2})?\s*%\)?)?)\s*[:\-]\s*([\d\s\u00a0]+[.,]\d{2})",
+            r"(?:Montant[ \t]{1,4}TVA|TVA(?:[ \t]{0,4}\(?\d{1,2}(?:[.,]\d{1,2})?[ \t]{0,2}%\)?)?)"
+            + req_sep
+            + amt,
             text,
         )
         ttc_raw, ttc_q = self._find(
-            r"(?:Net\s+\S+\s+payer(?:\s+TTC)?|Net\s+payer(?:\s+TTC)?|Total\s+TTC|Montant\s+TTC)\s*[:\-]?\s*([\d\s\u00a0]+[.,]\d{2})",
+            r"(?:Net[ \t]{1,4}\S{1,6}[ \t]{1,4}payer(?:[ \t]{1,4}TTC)?|Net[ \t]{1,4}payer(?:[ \t]{1,4}TTC)?|Total[ \t]{1,4}TTC|Montant[ \t]{1,4}TTC)"
+            + sep
+            + amt,
             text,
         )
         currency, cur_q = self._extract_currency(text)
@@ -405,33 +422,42 @@ class RegexSpacyExtractor:
         }
 
     def _extract_po(self, text: str) -> dict[str, Any]:
+        sep = r"(?:[ \t]{0,4}[:\-])?[ \t]{0,4}"
+        req_sep = r"[ \t]{0,4}[:\-][ \t]{0,4}"
+        amt = r"(\d[\d \u00a0]{0,18}[.,]\d{2})"
+        date_pat = r"(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})"
+
         po_no, po_q = self._find(
-            r"(?:Bon\s+de\s+Commande\s*(?:N[°oº]?)?|Commande\s*(?:N[°oº]?)?|PO\s*(?:N[°oº]?|#)?)\s*[:\-]?\s*((?:PO|BC)-[A-Z0-9\-]+)",
+            r"(?:Bon[ \t]{1,4}de[ \t]{1,4}Commande(?:[ \t]{0,4}N[°oº]?)?|Commande(?:[ \t]{0,4}N[°oº]?)?|PO(?:[ \t]{0,4}(?:N[°oº]?|#))?)"
+            + sep
+            + r"((?:PO|BC)-[A-Z0-9\-]{2,32})",
             text,
         )
         iss_raw, iss_q = self._find(
-            r"(?:Date(?:\s+de\s+commande|\s+d['’]émission)?)\s*[:\-]?\s*(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})",
+            r"(?:Date(?:[ \t]{1,4}de[ \t]{1,4}commande|[ \t]{1,4}d['’]émission)?)" + sep + date_pat,
             text,
         )
         del_raw, del_q = self._find(
-            r"(?:Livraison(?:\s+prévue|\s+souhaitée)?|Date\s+de\s+livraison)\s*[:\-]?\s*(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})",
+            r"(?:Livraison(?:[ \t]{1,4}prévue|[ \t]{1,4}souhaitée)?|Date[ \t]{1,4}de[ \t]{1,4}livraison)"
+            + sep
+            + date_pat,
             text,
         )
         vendor, vendor_q = self._extract_vendor(text)
         tax_id, tax_q = self._extract_tax_id(text)
         buyer, buyer_q = self._find(
-            r"(?:Acheteur|Client|Donneur\s+d['’]ordre)\s*[:\-]\s*([^\n\r]+)",
+            r"(?:Acheteur|Client|Donneur[ \t]{1,4}d['’]ordre)" + req_sep + r"([^\n\r]{1,120})",
             text,
         )
         ht_raw, ht_q = self._find(
-            r"^\s*(?:Total\s+HT|Montant\s+HT)\s*[:\-]?\s*([\d\s\u00a0]+[.,]\d{2})",
+            r"^[ \t]{0,8}(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT)" + sep + amt,
             text,
             flags=re.IGNORECASE | re.MULTILINE,
         )
         if not ht_raw:
             ht_matches = list(
                 re.finditer(
-                    r"(?:Total\s+HT|Montant\s+HT)\s*[:\-]?\s*([\d\s\u00a0]+[.,]\d{2})",
+                    r"(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT)" + sep + amt,
                     text,
                     re.IGNORECASE,
                 )
@@ -439,13 +465,18 @@ class RegexSpacyExtractor:
             if ht_matches:
                 ht_raw = ht_matches[-1].group(1).strip()
                 ht_q = ht_matches[-1].group(0).strip()
-        tva_rate_raw, tva_rate_q = self._find(r"TVA\s*\(?(\d{1,2}(?:[.,]\d{1,2})?)\s*%\)?", text)
+        tva_rate_raw, tva_rate_q = self._find(
+            r"TVA[ \t]{0,4}\(?(\d{1,2}(?:[.,]\d{1,2})?)[ \t]{0,2}%\)?",
+            text,
+        )
         tva_raw, tva_q = self._find(
-            r"(?:Montant\s+TVA|TVA(?:\s*\(?\d{1,2}(?:[.,]\d{1,2})?\s*%\)?)?)\s*[:\-]\s*([\d\s\u00a0]+[.,]\d{2})",
+            r"(?:Montant[ \t]{1,4}TVA|TVA(?:[ \t]{0,4}\(?\d{1,2}(?:[.,]\d{1,2})?[ \t]{0,2}%\)?)?)"
+            + req_sep
+            + amt,
             text,
         )
         ttc_raw, ttc_q = self._find(
-            r"(?:Total\s+(?:commande\s+)?TTC|Montant\s+TTC)\s*[:\-]?\s*([\d\s\u00a0]+[.,]\d{2})",
+            r"(?:Total[ \t]{1,4}(?:commande[ \t]{1,4})?TTC|Montant[ \t]{1,4}TTC)" + sep + amt,
             text,
         )
         currency, cur_q = self._extract_currency(text)
@@ -561,23 +592,25 @@ class RegexSpacyExtractor:
         return items
 
     def _extract_rib(self, text: str) -> dict[str, Any]:
+        sep = r"(?:[ \t]{0,4}[:\-])?[ \t]{0,4}"
+        req_sep = r"[ \t]{0,4}[:\-][ \t]{0,4}"
         holder, holder_q = self._find(
-            r"(?:Titulaire(?:\s+du\s+compte)?)\s*[:\-]\s*([^\n\r]+)",
+            r"(?:Titulaire(?:[ \t]{1,4}du[ \t]{1,4}compte)?)" + req_sep + r"([^\n\r]{1,120})",
             text,
         )
         if not holder:
             holder, holder_q = self._extract_vendor(text)
         bank, bank_q = self._find(
-            r"(?:Banque|Établissement|Etablissement)\s*[:\-]\s*([^\n\r]+)",
+            r"(?:Banque|Établissement|Etablissement)" + req_sep + r"([^\n\r]{1,120})",
             text,
         )
         iban, iban_q = self._extract_iban(text)
         bic, bic_q = self._find(
-            r"(?:BIC|SWIFT|BIC\s*/\s*SWIFT)\s*[:\-]?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)",
+            r"(?:BIC|SWIFT|BIC[ \t]{0,2}/[ \t]{0,2}SWIFT)" + sep + r"([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)",
             text,
         )
-        rib_key, rib_q = self._find(r"(?:Clé\s+RIB|Cle\s+RIB)\s*[:\-]?\s*(\d{2})", text)
-        dom, dom_q = self._find(r"(?:Domiciliation|Agence)\s*[:\-]\s*([^\n\r]+)", text)
+        rib_key, rib_q = self._find(r"(?:Clé[ \t]{1,4}RIB|Cle[ \t]{1,4}RIB)" + sep + r"(\d{2})", text)
+        dom, dom_q = self._find(r"(?:Domiciliation|Agence)" + req_sep + r"([^\n\r]{1,120})", text)
         currency, cur_q = self._extract_currency(text)
         return {
             "account_holder": _field(holder, holder_q),
@@ -590,26 +623,37 @@ class RegexSpacyExtractor:
         }
 
     def _extract_attestation(self, text: str) -> dict[str, Any]:
+        sep = r"(?:[ \t]{0,4}[:\-])?[ \t]{0,4}"
+        req_sep = r"[ \t]{0,4}[:\-][ \t]{0,4}"
+        date_pat = r"(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})"
         att_type, att_q = self._find(
-            r"(ATTESTATION\s+DE\s+[^\n\r]{4,55}|CERTIFICAT\s+DE\s+[^\n\r]{4,55})",
+            r"(ATTESTATION[ \t]{1,4}DE[ \t]{1,4}[^\n\r]{4,55}|CERTIFICAT[ \t]{1,4}DE[ \t]{1,4}[^\n\r]{4,55})",
             text,
         )
         cert_no, cert_q = self._find(
-            r"(?:Certificat\s*(?:N[°oº]?)?|Attestation\s*(?:N[°oº]?)?|Référence)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-/]{3,28})",
+            r"(?:Certificat(?:[ \t]{0,4}N[°oº]?)?|Attestation(?:[ \t]{0,4}N[°oº]?)?|Référence)"
+            + sep
+            + r"([A-Z0-9][A-Z0-9\-/]{3,28})",
             text,
         )
         vendor, vendor_q = self._extract_vendor(text)
         tax_id, tax_q = self._extract_tax_id(text)
         authority, auth_q = self._find(
-            r"(?:Autorité\s+émettrice|Organisme(?:\s+émetteur)?|Délivré\s+par)\s*[:\-]\s*([^\n\r]+)",
+            r"(?:Autorité[ \t]{1,4}émettrice|Organisme(?:[ \t]{1,4}émetteur)?|Délivré[ \t]{1,4}par)"
+            + req_sep
+            + r"([^\n\r]{1,120})",
             text,
         )
         iss_raw, iss_q = self._find(
-            r"(?:Date\s+d['’]émission|Délivré(?:e)?\s+le|Date\s+de\s+délivrance)\s*[:\-]?\s*(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})",
+            r"(?:Date[ \t]{1,4}d['’]émission|Délivré(?:e)?[ \t]{1,4}le|Date[ \t]{1,4}de[ \t]{1,4}délivrance)"
+            + sep
+            + date_pat,
             text,
         )
         exp_raw, exp_q = self._find(
-            r"(?:Date\s+d['’]expiration|Valable\s+jusqu['’]au|Fin\s+de\s+validité|Expire\s+le)\s*[:\-]?\s*(\d{2}[/\-.]\d{2}[/\-.]\d{4}|\d{4}-\d{2}-\d{2})",
+            r"(?:Date[ \t]{1,4}d['’]expiration|Valable[ \t]{1,4}jusqu['’]au|Fin[ \t]{1,4}de[ \t]{1,4}validité|Expire[ \t]{1,4}le)"
+            + sep
+            + date_pat,
             text,
         )
         return {
@@ -681,9 +725,7 @@ def locate_quote_bbox(
     # Restreindre aux tokens pertinents si la ligne contient plusieurs colonnes indépendantes
     target_ref = q_low or v_low
     sub_blocks = [
-        b
-        for b in best_group
-        if b.text.lower() in target_ref or (v_low and v_low in b.text.lower())
+        b for b in best_group if b.text.lower() in target_ref or (v_low and v_low in b.text.lower())
     ]
     chosen = sub_blocks if sub_blocks else best_group
 
@@ -767,9 +809,7 @@ def calibrate_field_confidences(
             calibrated[field_name] = {"value": None, "confidence": 0.0, "source_quote": None}
             continue
 
-        grounded_bbox, grounded_page, block_conf = locate_quote_bbox(
-            quote_str, str(val), ocr_blocks
-        )
+        grounded_bbox, grounded_page, block_conf = locate_quote_bbox(quote_str, str(val), ocr_blocks)
         local_ocr_conf = block_conf if block_conf is not None else mean_ocr_conf
 
         if not ocr_text and vision_mode:
@@ -782,15 +822,9 @@ def calibrate_field_confidences(
 
         existing_bbox = field_obj.get("bbox")
         final_bbox = (
-            existing_bbox
-            if (isinstance(existing_bbox, list) and len(existing_bbox) == 4)
-            else grounded_bbox
+            existing_bbox if (isinstance(existing_bbox, list) and len(existing_bbox) == 4) else grounded_bbox
         )
-        final_page = (
-            field_obj.get("page")
-            if field_obj.get("page") is not None
-            else grounded_page
-        )
+        final_page = field_obj.get("page") if field_obj.get("page") is not None else grounded_page
 
         field_out: dict[str, Any] = {
             "value": val,
@@ -805,11 +839,7 @@ def calibrate_field_confidences(
         calibrated[field_name] = field_out
         non_null_scores.append(agg_conf)
 
-    s_llm = (
-        round(sum(non_null_scores) / len(non_null_scores), 4)
-        if non_null_scores
-        else 0.0
-    )
+    s_llm = round(sum(non_null_scores) / len(non_null_scores), 4) if non_null_scores else 0.0
     return calibrated, s_llm
 
 
@@ -898,7 +928,9 @@ class StructuredExtractor:
         provider = self._build_provider()
         if provider is not None:
             vlm_images = images_png if self.vlm_enabled else None
-            fs_section = f"\n\n{few_shot_prompt.strip()}" if few_shot_prompt and few_shot_prompt.strip() else ""
+            fs_section = (
+                f"\n\n{few_shot_prompt.strip()}" if few_shot_prompt and few_shot_prompt.strip() else ""
+            )
             try:
                 raw_payload = provider.generate_structured(
                     system_prompt=EXTRACTION_SYSTEM_PROMPT,

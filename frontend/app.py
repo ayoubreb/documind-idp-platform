@@ -37,7 +37,9 @@ if not st.session_state.get("jwt_token"):
         with st.form("login_form", clear_on_submit=False):
             email = st.text_input("Adresse e-mail", placeholder="analyste@entreprise.ma")
             password = st.text_input("Mot de passe", type="password")
-            submitted = st.form_submit_button("Entrer dans la plateforme", use_container_width=True, type="primary")
+            submitted = st.form_submit_button(
+                "Entrer dans la plateforme", use_container_width=True, type="primary"
+            )
 
         if submitted:
             client = DocuMindAPIClient()

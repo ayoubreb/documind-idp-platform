@@ -95,10 +95,7 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         if not texts:
             return []
 
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:batchEmbedContents"
-        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/" f"{self.model}:batchEmbedContents"
         requests_payload = [
             {
                 "model": f"models/{self.model}",
@@ -209,9 +206,9 @@ class DeterministicTfidfSvdEmbedder(EmbeddingProvider):
             lowercase=True,
         )
         rng = np.random.default_rng(42)
-        self._proj_matrix = rng.standard_normal(
-            (self._HASH_FEATURES, EMBEDDING_DIM - n_comp)
-        ).astype(np.float64) / np.sqrt(float(EMBEDDING_DIM - n_comp))
+        self._proj_matrix = rng.standard_normal((self._HASH_FEATURES, EMBEDDING_DIM - n_comp)).astype(
+            np.float64
+        ) / np.sqrt(float(EMBEDDING_DIM - n_comp))
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -261,13 +258,9 @@ class ResilientEmbeddingService:
 
     def _build_primary(self) -> Optional[EmbeddingProvider]:
         if self.backend == "gemini":
-            return GeminiEmbeddingProvider(
-                api_key=self.gemini_api_key, model=self.gemini_model
-            )
+            return GeminiEmbeddingProvider(api_key=self.gemini_api_key, model=self.gemini_model)
         if self.backend == "ollama":
-            return OllamaEmbeddingProvider(
-                base_url=self.ollama_base_url, model=self.ollama_model
-            )
+            return OllamaEmbeddingProvider(base_url=self.ollama_base_url, model=self.ollama_model)
         return None
 
     def embed_texts(self, texts: list[str]) -> tuple[list[list[float]], str]:

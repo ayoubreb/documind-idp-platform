@@ -39,29 +39,21 @@ def get_kpis(
 
     stp_count = sum(1 for d in processed if d.status == DocStatus.AUTO_VALIDATED)
     hitl_count = sum(
-        1
-        for d in processed
-        if d.status in {DocStatus.NEEDS_REVIEW, DocStatus.VALIDATED, DocStatus.REJECTED}
+        1 for d in processed if d.status in {DocStatus.NEEDS_REVIEW, DocStatus.VALIDATED, DocStatus.REJECTED}
     )
 
     stp_rate = round((stp_count / n_processed) * 100.0, 2) if n_processed else 0.0
     hitl_rate = round((hitl_count / n_processed) * 100.0, 2) if n_processed else 0.0
 
-    latencies = [
-        d.processing_time_ms for d in processed if d.processing_time_ms is not None
-    ]
+    latencies = [d.processing_time_ms for d in processed if d.processing_time_ms is not None]
     avg_latency = round(sum(latencies) / len(latencies), 2) if latencies else 0.0
 
     doc_ids = {d.id for d in docs}
     anomaly_breakdown: dict[str, int] = {}
     if doc_ids:
-        anomalies = list(
-            db.scalars(select(Anomaly).where(Anomaly.document_id.in_(doc_ids))).all()
-        )
+        anomalies = list(db.scalars(select(Anomaly).where(Anomaly.document_id.in_(doc_ids))).all())
         for anom in anomalies:
-            anomaly_breakdown[anom.rule_code] = (
-                anomaly_breakdown.get(anom.rule_code, 0) + 1
-            )
+            anomaly_breakdown[anom.rule_code] = anomaly_breakdown.get(anom.rule_code, 0) + 1
 
     doc_type_breakdown: dict[str, int] = {}
     status_breakdown: dict[str, int] = {}
@@ -84,21 +76,13 @@ def get_kpis(
         elif d.status == DocStatus.VALIDATED and ext.validated_data:
             for k, orig_node in (ext.extracted_data or {}).items():
                 total_fields += 1
-                orig_val = (
-                    orig_node.get("value") if isinstance(orig_node, dict) else orig_node
-                )
+                orig_val = orig_node.get("value") if isinstance(orig_node, dict) else orig_node
                 val_node = ext.validated_data.get(k)
-                new_val = (
-                    val_node.get("value") if isinstance(val_node, dict) else val_node
-                )
+                new_val = val_node.get("value") if isinstance(val_node, dict) else val_node
                 if str(orig_val or "") == str(new_val or ""):
                     unchanged_fields += 1
 
-    accuracy = (
-        round((unchanged_fields / total_fields) * 100.0, 2)
-        if total_fields > 0
-        else 100.0
-    )
+    accuracy = round((unchanged_fields / total_fields) * 100.0, 2) if total_fields > 0 else 100.0
 
     return KPIResponse(
         total_documents=total,

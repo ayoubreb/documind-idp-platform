@@ -24,15 +24,9 @@ class ExtractedField(BaseModel, Generic[T]):
 
     model_config = ConfigDict(extra="forbid")
 
-    value: Optional[T] = Field(
-        None, description="Valeur normalisée ou null si absente du document"
-    )
-    confidence: float = Field(
-        ..., ge=0.0, le=1.0, description="Score agrégé OCR + VLM/LLM"
-    )
-    source_quote: Optional[str] = Field(
-        None, description="Extrait brut OCR/VLM justifiant la valeur"
-    )
+    value: Optional[T] = Field(None, description="Valeur normalisée ou null si absente du document")
+    confidence: float = Field(..., ge=0.0, le=1.0, description="Score agrégé OCR + VLM/LLM")
+    source_quote: Optional[str] = Field(None, description="Extrait brut OCR/VLM justifiant la valeur")
     bbox: Optional[list[float]] = Field(
         default=None,
         description="Coordonnées normalisées [x0, y0, x1, y1] dans [0, 1] sur la page",

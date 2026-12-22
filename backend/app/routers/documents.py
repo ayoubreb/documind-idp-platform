@@ -89,9 +89,7 @@ def _to_summary(doc: Document) -> DocumentSummary:
 )
 def upload_document(
     file: UploadFile = File(...),
-    user: User = Depends(
-        require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])
-    ),
+    user: User = Depends(require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])),
     db: Session = Depends(get_db),
 ) -> UploadResponse:
     return IngestionService(db).upload_document(file, user)
@@ -107,9 +105,7 @@ def split_and_upload_bundle(
     ocr: Optional[Literal["paddle", "tesseract"]] = Query(default=None),
     llm: Optional[Literal["gemini", "ollama", "regex"]] = Query(default=None),
     vlm: Optional[bool] = Query(default=None),
-    user: User = Depends(
-        require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])
-    ),
+    user: User = Depends(require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Découpe automatiquement une liasse PDF multi-documents page par page et ingère chaque sous-document."""
@@ -132,9 +128,7 @@ def process_document(
         default=None,
         description="Activer l'envoi multimodal des images de pages au VLM (Gemini Vision / Ollama VLM)",
     ),
-    user: User = Depends(
-        require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])
-    ),
+    user: User = Depends(require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])),
     db: Session = Depends(get_db),
 ) -> ProcessResponse:
     return IngestionService(db).process_document(
@@ -186,8 +180,7 @@ def list_documents(
         summaries = [
             s
             for s in summaries
-            if (s.vendor_name and v_low in s.vendor_name.lower())
-            or v_low in s.filename.lower()
+            if (s.vendor_name and v_low in s.vendor_name.lower()) or v_low in s.filename.lower()
         ]
 
     total = len(summaries)
@@ -211,15 +204,8 @@ def export_documents(
     rows: list[dict[str, Any]] = []
     for doc in docs:
         latest_ext = doc.extractions[0] if doc.extractions else None
-        payload = (
-            (latest_ext.validated_data or latest_ext.extracted_data)
-            if latest_ext is not None
-            else {}
-        )
-        flat_fields = {
-            k: (v.get("value") if isinstance(v, dict) else v)
-            for k, v in payload.items()
-        }
+        payload = (latest_ext.validated_data or latest_ext.extracted_data) if latest_ext is not None else {}
+        flat_fields = {k: (v.get("value") if isinstance(v, dict) else v) for k, v in payload.items()}
         rows.append(
             {
                 "document_id": str(doc.id),
@@ -307,9 +293,7 @@ def get_document_detail(
 
     return DocumentDetailResponse(
         document=_to_summary(doc),
-        extraction=(
-            ExtractionRead.model_validate(latest_ext) if latest_ext is not None else None
-        ),
+        extraction=(ExtractionRead.model_validate(latest_ext) if latest_ext is not None else None),
         anomalies=[AnomalyItem.model_validate(a) for a in doc.anomalies],
         preview_url=f"/api/v1/documents/{doc.id}/preview",
         audit_history=[
@@ -415,9 +399,7 @@ def auto_validate_document(
     if doc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable.")
 
-    has_crit = any(
-        a.severity == Severity.CRITICAL and not a.resolved for a in doc.anomalies
-    )
+    has_crit = any(a.severity == Severity.CRITICAL and not a.resolved for a in doc.anomalies)
     if has_crit:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

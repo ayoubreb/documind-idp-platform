@@ -42,9 +42,7 @@ def create_access_token(
 ) -> str:
     """Génère un JWT Bearer signé HS256 (TTL 60 min par défaut, ENF-01)."""
     expire = datetime.now(timezone.utc) + (
-        expires_delta
-        if expires_delta is not None
-        else timedelta(minutes=settings.jwt_expire_minutes)
+        expires_delta if expires_delta is not None else timedelta(minutes=settings.jwt_expire_minutes)
     )
     payload = {
         "sub": str(subject),

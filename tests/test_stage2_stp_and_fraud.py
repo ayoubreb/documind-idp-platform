@@ -9,6 +9,7 @@ import random
 import pytest
 
 from ai_pipeline.calibrate_stage2 import run_stage2_calibration
+from ai_pipeline.classifier import _validate_safe_path
 from app.services.active_learning import STPMetaCalibrator
 from app.services.anomaly_ml import (
     FRAUD_FEATURE_SPECS,
@@ -179,3 +180,14 @@ def test_stage2_calibration_runner_end_to_end(tmp_path: Path) -> None:
     assert parsed["fraud_evaluation"]["shap_max_additivity_error"] < 1e-5
     assert "recall_at_fpr_5pct" in parsed["fraud_evaluation"]["temporal_split_metrics"]
     assert parsed["stp_calibration"]["oof_samples"] == rep["stp_calibration"]["oof_samples"]
+
+
+def test_validate_safe_path_blocks_traversal_and_allows_tmp_and_cwd(tmp_path: Path) -> None:
+    safe_tmp = _validate_safe_path(tmp_path / "subdir" / "model.pkl")
+    assert safe_tmp.name == "model.pkl"
+
+    with pytest.raises(ValueError, match="\\.\\."):
+        _validate_safe_path("../outside_secret.pkl")
+
+    with pytest.raises(ValueError, match="hors des racines"):
+        _validate_safe_path(tmp_path / "ok.pkl", allowed_roots=[Path.cwd() / "nonexistent_root_xyz"])

@@ -151,9 +151,7 @@ class DocuMindAPIClient:
             resp.raise_for_status()
             return resp.json()
 
-    def get_kpis(
-        self, from_date: Optional[str] = None, to_date: Optional[str] = None
-    ) -> dict[str, Any]:
+    def get_kpis(self, from_date: Optional[str] = None, to_date: Optional[str] = None) -> dict[str, Any]:
         params: dict[str, str] = {}
         if from_date:
             params["from_date"] = from_date
@@ -183,9 +181,7 @@ class DocuMindAPIClient:
             resp.raise_for_status()
             return resp.json()
 
-    def export_documents(
-        self, export_format: str = "csv", status: Optional[str] = None
-    ) -> bytes:
+    def export_documents(self, export_format: str = "csv", status: Optional[str] = None) -> bytes:
         params: dict[str, str] = {"format": export_format}
         if status:
             params["status"] = status

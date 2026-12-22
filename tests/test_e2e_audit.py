@@ -190,4 +190,3 @@ def test_e2e_hitl_tva_mismatch_validation_and_audit_snapshots(
     po_resp = client.get("/api/v1/admin/purchase-orders", headers=auditor_headers)
     assert po_resp.status_code == 200
     assert len(po_resp.json()) >= 8
-

@@ -167,9 +167,7 @@ class ComplianceEngine:
             p_crit=p_crit,
         )
 
-    def _check_r1_tva(
-        self, data: dict[str, Any], findings: list[ComplianceFinding]
-    ) -> None:
+    def _check_r1_tva(self, data: dict[str, Any], findings: list[ComplianceFinding]) -> None:
         """R1 — TVA_MISMATCH (CRITICAL) : |HT + TVA - TTC| <= 0.02 et cohérence taux TVA."""
         ht = _to_decimal(_val(data, "amount_ht"))
         tva = _to_decimal(_val(data, "amount_tva"))
@@ -192,9 +190,7 @@ class ComplianceEngine:
                 ComplianceFinding(
                     rule_code="TVA_MISMATCH",
                     severity=Severity.CRITICAL,
-                    description=(
-                        f"HT ({ht:.2f}) + TVA ({tva:.2f}) = {expected_ttc:.2f} != TTC ({ttc:.2f})"
-                    ),
+                    description=(f"HT ({ht:.2f}) + TVA ({tva:.2f}) = {expected_ttc:.2f} != TTC ({ttc:.2f})"),
                 )
             )
             return
@@ -235,9 +231,7 @@ class ComplianceEngine:
                         )
                     )
 
-    def _check_r1b_line_items(
-        self, data: dict[str, Any], findings: list[ComplianceFinding]
-    ) -> None:
+    def _check_r1b_line_items(self, data: dict[str, Any], findings: list[ComplianceFinding]) -> None:
         """R1b — LINE_ITEMS_MISMATCH (CRITICAL) : cohérence Qté × PU HT et somme des lignes vs Total HT."""
         raw_items = data.get("line_items")
         if not isinstance(raw_items, list) or not raw_items:
@@ -329,9 +323,7 @@ class ComplianceEngine:
                 )
                 return
 
-    def _check_r3_iban(
-        self, dtype: str, data: dict[str, Any], findings: list[ComplianceFinding]
-    ) -> None:
+    def _check_r3_iban(self, dtype: str, data: dict[str, Any], findings: list[ComplianceFinding]) -> None:
         """R3 — INVALID_IBAN (CRITICAL) : clé Modulo 97 ISO 13616."""
         iban = _val(data, "iban")
         if dtype == "RIB" and not iban:
@@ -353,9 +345,7 @@ class ComplianceEngine:
                 )
             )
 
-    def _check_r4_po_match(
-        self, data: dict[str, Any], findings: list[ComplianceFinding]
-    ) -> Optional[UUID]:
+    def _check_r4_po_match(self, data: dict[str, Any], findings: list[ComplianceFinding]) -> Optional[UUID]:
         """R4 — PO_AMOUNT_DIFF (CRITICAL / MEDIUM) : rapprochement PO + RapidFuzz >= 85% + tolérance 2%."""
         po_ref = _norm_str(_val(data, "po_reference"))
         if not po_ref:
@@ -371,9 +361,7 @@ class ComplianceEngine:
         if self.db is None:
             return None
 
-        po = self.db.scalar(
-            select(PurchaseOrder).where(PurchaseOrder.po_number == po_ref)
-        )
+        po = self.db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == po_ref))
         if po is None:
             findings.append(
                 ComplianceFinding(

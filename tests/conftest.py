@@ -36,9 +36,7 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    TestingSessionLocal = sessionmaker(
-        bind=test_engine, autocommit=False, autoflush=False, class_=Session
-    )
+    TestingSessionLocal = sessionmaker(bind=test_engine, autocommit=False, autoflush=False, class_=Session)
     Base.metadata.create_all(bind=test_engine)
 
     with TestingSessionLocal() as session:

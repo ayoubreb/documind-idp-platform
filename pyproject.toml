@@ -23,3 +23,16 @@ search-path = [".", "backend"]
 
 [tool.pyright]
 extraPaths = ["backend"]
+
+[tool.black]
+line-length = 110
+target-version = ["py311"]
+extend-exclude = '''
+/(
+    \.venv
+  | venv
+  | datasets
+  | notebooks
+  | backend/alembic/versions
+)/
+'''

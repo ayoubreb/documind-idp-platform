@@ -8,9 +8,11 @@ import csv
 from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import pickle
 import re
+import tempfile
 from typing import Any, Optional, Sequence
 import warnings
 
@@ -28,48 +30,168 @@ DEFAULT_C_GRID: tuple[float, ...] = (0.1, 0.5, 1.0, 2.0)
 
 # Corpus d'amorçage enrichi multilingue (FR/EN) et tolérant au bruit OCR
 BOOTSTRAP_CORPUS: list[tuple[str, str]] = [
-    ("FACTURE N° FAC-2026-001 Date d'émission Échéance Total HT TVA 20% Net à payer TTC Réf. Commande PO-2026 IBAN", "FACTURE"),
-    ("FACTURE FOURNISSEUR Montant Hors Taxes Montant TVA Total TTC Règlement à 30 jours ICE 001548792000045", "FACTURE"),
-    ("Facture commerciale Désignation Quantité Prix unitaire HT Montant HT Total TTC MAD Pénalités de retard", "FACTURE"),
-    ("FACTURE N° INV-8842 Client Doit Prestations de conseil informatique Base HT Taxe sur la valeur ajoutée Net à payer", "FACTURE"),
-    ("Facture d'avoir / Facture définitive Numéro de facture Date d'échéance Montant TTC en dirhams Référence PO", "FACTURE"),
-    ("FACTURE PROFORMA / FACTURE N° F-2026-192 Fournisseur SIRET Total HT TVA 10% Total TTC Coordonnées bancaires", "FACTURE"),
-    ("Facture mensuelle maintenance industrielle Total Hors Taxe Taux TVA 20% Montant TVA Net à régler TTC", "FACTURE"),
-    ("FACTURE N° 2026/0459 Livraison marchandises Réf Bon de commande PO-2026-0142 Total HT TVA TTC", "FACTURE"),
-    ("COMMERCIAL INVOICE Invoice No INV-2026-991 Bill To Due Date Subtotal VAT 20% Total Amount Due EUR IBAN", "FACTURE"),
-    ("FACTURE D'ACOMPTE N° FA-2026-077 Montant acompte HT TVA collectée Net à payer par virement sous 30 jours", "FACTURE"),
-    ("FACTURE COMMERCIALE Facture N° Date d'émission Date d'échéance Net à payer TTC TVA 20% Total HT Fournisseur", "FACTURE"),
-    ("Facture client N° FAC-2026 Échéance de règlement Net à payer TTC Montant TVA Prestations facturées", "FACTURE"),
-    ("BON DE COMMANDE N° PO-2026-0142 Acheteur Fournisseur Date de livraison souhaitée Conditions de livraison Montant TTC", "BON_COMMANDE"),
-    ("BON DE COMMANDE ACHAT Commande N° BC-2026-098 Adresse de facturation Adresse de livraison Total commande HT TTC", "BON_COMMANDE"),
-    ("Purchase Order / Bon de Commande N° PO-2026-0145 Donneur d'ordre Fournisseur agréé Délai de livraison", "BON_COMMANDE"),
-    ("COMMANDE FOURNISSEUR Référence PO Date de commande Articles commandés Quantité commandée Engagement budgétaire", "BON_COMMANDE"),
-    ("Bon de commande signé Direction des Achats Validation commande Livraison prévue sur site Montant engagé TTC", "BON_COMMANDE"),
-    ("BON DE COMMANDE N° PO-2026-0210 Acheteur DocuMind Corp Fournisseur Désignation des prestations Total HT TVA TTC", "BON_COMMANDE"),
-    ("Ordre d'achat / Bon de commande officiel Référence commande Date livraison Conditions générales d'achat", "BON_COMMANDE"),
-    ("BON DE COMMANDE Marché cadre N° PO-2026-0311 Quantité Prix unitaire Montant total commandé TTC", "BON_COMMANDE"),
-    ("PURCHASE ORDER PO Number PO-2026-774 Buyer Vendor Expected Delivery Date Ship To Order Total EUR", "BON_COMMANDE"),
-    ("Demande d'approvisionnement confirmée Bon de Commande N° BC-4410 Réception attendue Prix convenu HT TTC", "BON_COMMANDE"),
-    ("RELEVÉ D'IDENTITÉ BANCAIRE RIB Titulaire du compte Domiciliation Code Banque Code Guichet Clé RIB IBAN BIC SWIFT", "RIB"),
-    ("RELEVE D'IDENTITE BANCAIRE Attijariwafa Bank Banque Populaire IBAN MA64 Code BIC / SWIFT Titulaire du compte", "RIB"),
-    ("RIB / Coordonnées Bancaires Domiciliation agence Numéro de compte Clé RIB Identifiant international IBAN BIC", "RIB"),
-    ("Relevé d'Identité Bancaire BNP Paribas Société Générale IBAN FR76 Code SWIFT BIC Titulaire Compte courant", "RIB"),
-    ("ATTESTATION DE RIB Certificat d'identité bancaire Domiciliation Titulaire du compte IBAN Clé RIB Devise MAD EUR", "RIB"),
-    ("Coordonnées de virement bancaire Relevé d'identité bancaire Banque Agence IBAN Code BIC Clé RIB", "RIB"),
+    (
+        "FACTURE N° FAC-2026-001 Date d'émission Échéance Total HT TVA 20% Net à payer TTC Réf. Commande PO-2026 IBAN",
+        "FACTURE",
+    ),
+    (
+        "FACTURE FOURNISSEUR Montant Hors Taxes Montant TVA Total TTC Règlement à 30 jours ICE 001548792000045",
+        "FACTURE",
+    ),
+    (
+        "Facture commerciale Désignation Quantité Prix unitaire HT Montant HT Total TTC MAD Pénalités de retard",
+        "FACTURE",
+    ),
+    (
+        "FACTURE N° INV-8842 Client Doit Prestations de conseil informatique Base HT Taxe sur la valeur ajoutée Net à payer",
+        "FACTURE",
+    ),
+    (
+        "Facture d'avoir / Facture définitive Numéro de facture Date d'échéance Montant TTC en dirhams Référence PO",
+        "FACTURE",
+    ),
+    (
+        "FACTURE PROFORMA / FACTURE N° F-2026-192 Fournisseur SIRET Total HT TVA 10% Total TTC Coordonnées bancaires",
+        "FACTURE",
+    ),
+    (
+        "Facture mensuelle maintenance industrielle Total Hors Taxe Taux TVA 20% Montant TVA Net à régler TTC",
+        "FACTURE",
+    ),
+    (
+        "FACTURE N° 2026/0459 Livraison marchandises Réf Bon de commande PO-2026-0142 Total HT TVA TTC",
+        "FACTURE",
+    ),
+    (
+        "COMMERCIAL INVOICE Invoice No INV-2026-991 Bill To Due Date Subtotal VAT 20% Total Amount Due EUR IBAN",
+        "FACTURE",
+    ),
+    (
+        "FACTURE D'ACOMPTE N° FA-2026-077 Montant acompte HT TVA collectée Net à payer par virement sous 30 jours",
+        "FACTURE",
+    ),
+    (
+        "FACTURE COMMERCIALE Facture N° Date d'émission Date d'échéance Net à payer TTC TVA 20% Total HT Fournisseur",
+        "FACTURE",
+    ),
+    (
+        "Facture client N° FAC-2026 Échéance de règlement Net à payer TTC Montant TVA Prestations facturées",
+        "FACTURE",
+    ),
+    (
+        "BON DE COMMANDE N° PO-2026-0142 Acheteur Fournisseur Date de livraison souhaitée Conditions de livraison Montant TTC",
+        "BON_COMMANDE",
+    ),
+    (
+        "BON DE COMMANDE ACHAT Commande N° BC-2026-098 Adresse de facturation Adresse de livraison Total commande HT TTC",
+        "BON_COMMANDE",
+    ),
+    (
+        "Purchase Order / Bon de Commande N° PO-2026-0145 Donneur d'ordre Fournisseur agréé Délai de livraison",
+        "BON_COMMANDE",
+    ),
+    (
+        "COMMANDE FOURNISSEUR Référence PO Date de commande Articles commandés Quantité commandée Engagement budgétaire",
+        "BON_COMMANDE",
+    ),
+    (
+        "Bon de commande signé Direction des Achats Validation commande Livraison prévue sur site Montant engagé TTC",
+        "BON_COMMANDE",
+    ),
+    (
+        "BON DE COMMANDE N° PO-2026-0210 Acheteur DocuMind Corp Fournisseur Désignation des prestations Total HT TVA TTC",
+        "BON_COMMANDE",
+    ),
+    (
+        "Ordre d'achat / Bon de commande officiel Référence commande Date livraison Conditions générales d'achat",
+        "BON_COMMANDE",
+    ),
+    (
+        "BON DE COMMANDE Marché cadre N° PO-2026-0311 Quantité Prix unitaire Montant total commandé TTC",
+        "BON_COMMANDE",
+    ),
+    (
+        "PURCHASE ORDER PO Number PO-2026-774 Buyer Vendor Expected Delivery Date Ship To Order Total EUR",
+        "BON_COMMANDE",
+    ),
+    (
+        "Demande d'approvisionnement confirmée Bon de Commande N° BC-4410 Réception attendue Prix convenu HT TTC",
+        "BON_COMMANDE",
+    ),
+    (
+        "RELEVÉ D'IDENTITÉ BANCAIRE RIB Titulaire du compte Domiciliation Code Banque Code Guichet Clé RIB IBAN BIC SWIFT",
+        "RIB",
+    ),
+    (
+        "RELEVE D'IDENTITE BANCAIRE Attijariwafa Bank Banque Populaire IBAN MA64 Code BIC / SWIFT Titulaire du compte",
+        "RIB",
+    ),
+    (
+        "RIB / Coordonnées Bancaires Domiciliation agence Numéro de compte Clé RIB Identifiant international IBAN BIC",
+        "RIB",
+    ),
+    (
+        "Relevé d'Identité Bancaire BNP Paribas Société Générale IBAN FR76 Code SWIFT BIC Titulaire Compte courant",
+        "RIB",
+    ),
+    (
+        "ATTESTATION DE RIB Certificat d'identité bancaire Domiciliation Titulaire du compte IBAN Clé RIB Devise MAD EUR",
+        "RIB",
+    ),
+    (
+        "Coordonnées de virement bancaire Relevé d'identité bancaire Banque Agence IBAN Code BIC Clé RIB",
+        "RIB",
+    ),
     ("RIB Bancaire Entreprise Titulaire Domiciliation Code établissement Numéro de compte IBAN SWIFT", "RIB"),
-    ("Relevé Identité Bancaire BMCE Bank of Africa CIH Bank IBAN MA64 BIC Titulaire Clé RIB 24 chiffres", "RIB"),
+    (
+        "Relevé Identité Bancaire BMCE Bank of Africa CIH Bank IBAN MA64 BIC Titulaire Clé RIB 24 chiffres",
+        "RIB",
+    ),
     ("BANK ACCOUNT DETAILS IBAN BIC SWIFT Account Holder Bank Name Branch Domiciliation Currency", "RIB"),
-    ("Fiche d'identité bancaire RIB officiel 24 chiffres Code banque Code ville Numéro de compte Clé RIB IBAN", "RIB"),
-    ("ATTESTATION DE RÉGULARITÉ FISCALE Direction Générale des Impôts Certificat N° Valable jusqu'au En règle de ses obligations", "ATTESTATION"),
-    ("ATTESTATION DE VIGILANCE CNSS Caisse Nationale de Sécurité Sociale Déclaration des salaires Date d'expiration", "ATTESTATION"),
-    ("ATTESTATION URSSAF de fourniture des déclarations sociales et de paiement des cotisations Date de fin de validité", "ATTESTATION"),
-    ("CERTIFICAT DE RÉGULARITÉ FISCALE ET SOCIALE Délivré à la société ICE Valide du au Autorité émettrice", "ATTESTATION"),
-    ("Attestation fiscale annuelle Administration fiscale Certifie que l'entreprise est à jour Date de délivrance Expiration", "ATTESTATION"),
-    ("ATTESTATION D'ASSURANCE RESPONSABILITÉ CIVILE PROFESSIONNELLE Police N° Période de validité Valable jusqu'au", "ATTESTATION"),
-    ("Certificat de conformité sociale CNSS / DGI Numéro d'attestation Date d'émission Date limite de validité", "ATTESTATION"),
-    ("ATTESTATION LÉGALE DE RÉGULARITÉ Marchés publics Certificat N° Organisme émetteur Date d'expiration", "ATTESTATION"),
-    ("TAX CLEARANCE CERTIFICATE Certificat de conformité fiscale Valid until Issuing Authority Tax ID ICE", "ATTESTATION"),
-    ("Attestation d'affiliation et de régularité CNSS Délivrée le Expire le Employeur en situation régulière", "ATTESTATION"),
+    (
+        "Fiche d'identité bancaire RIB officiel 24 chiffres Code banque Code ville Numéro de compte Clé RIB IBAN",
+        "RIB",
+    ),
+    (
+        "ATTESTATION DE RÉGULARITÉ FISCALE Direction Générale des Impôts Certificat N° Valable jusqu'au En règle de ses obligations",
+        "ATTESTATION",
+    ),
+    (
+        "ATTESTATION DE VIGILANCE CNSS Caisse Nationale de Sécurité Sociale Déclaration des salaires Date d'expiration",
+        "ATTESTATION",
+    ),
+    (
+        "ATTESTATION URSSAF de fourniture des déclarations sociales et de paiement des cotisations Date de fin de validité",
+        "ATTESTATION",
+    ),
+    (
+        "CERTIFICAT DE RÉGULARITÉ FISCALE ET SOCIALE Délivré à la société ICE Valide du au Autorité émettrice",
+        "ATTESTATION",
+    ),
+    (
+        "Attestation fiscale annuelle Administration fiscale Certifie que l'entreprise est à jour Date de délivrance Expiration",
+        "ATTESTATION",
+    ),
+    (
+        "ATTESTATION D'ASSURANCE RESPONSABILITÉ CIVILE PROFESSIONNELLE Police N° Période de validité Valable jusqu'au",
+        "ATTESTATION",
+    ),
+    (
+        "Certificat de conformité sociale CNSS / DGI Numéro d'attestation Date d'émission Date limite de validité",
+        "ATTESTATION",
+    ),
+    (
+        "ATTESTATION LÉGALE DE RÉGULARITÉ Marchés publics Certificat N° Organisme émetteur Date d'expiration",
+        "ATTESTATION",
+    ),
+    (
+        "TAX CLEARANCE CERTIFICATE Certificat de conformité fiscale Valid until Issuing Authority Tax ID ICE",
+        "ATTESTATION",
+    ),
+    (
+        "Attestation d'affiliation et de régularité CNSS Délivrée le Expire le Employeur en situation régulière",
+        "ATTESTATION",
+    ),
 ]
 
 
@@ -77,6 +199,35 @@ def clean_ocr_text(text: str) -> str:
     """Normalise le texte OCR avant vectorisation hybride."""
     cleaned = re.sub(r"\s+", " ", (text or "")).strip()
     return cleaned
+
+
+def _validate_safe_path(
+    path: Path | str,
+    allowed_roots: Optional[Sequence[Path]] = None,
+) -> Path:
+    """Valide et résout un chemin pour bloquer tout Path Traversal (CWE-22)."""
+    raw = Path(path)
+    if ".." in raw.parts:
+        raise ValueError(f"Chemin refusé (segment '..' non autorisé) : {path}")
+
+    resolved = raw.resolve()
+    if allowed_roots is not None:
+        roots = [Path(r).resolve() for r in allowed_roots]
+    else:
+        repo_root = Path(__file__).resolve().parent.parent
+        roots = [
+            Path.cwd().resolve(),
+            repo_root,
+            Path(tempfile.gettempdir()).resolve(),
+        ]
+        for env_key in ("MODEL_DIR", "UPLOAD_DIR"):
+            env_val = os.environ.get(env_key)
+            if env_val:
+                roots.append(Path(env_val).resolve())
+
+    if not any(resolved.is_relative_to(root) for root in roots):
+        raise ValueError(f"Chemin hors des racines autorisées : {resolved}")
+    return resolved
 
 
 def compute_multiclass_brier_score(
@@ -314,10 +465,11 @@ class DocumentClassifier:
 
         for th in candidates:
             preds = [
-                "AUTRE" if float(conf) < th else top_cls
-                for conf, top_cls in zip(max_confs, raw_top_classes)
+                "AUTRE" if float(conf) < th else top_cls for conf, top_cls in zip(max_confs, raw_top_classes)
             ]
-            f1m = float(f1_score(cal_true_labels, preds, labels=eval_labels, average="macro", zero_division=0))
+            f1m = float(
+                f1_score(cal_true_labels, preds, labels=eval_labels, average="macro", zero_division=0)
+            )
             fpr = compute_autre_fpr(cal_true_labels, preds)
             fpr_val = fpr if fpr is not None else 0.0
             key = (f1m, -fpr_val, float(th))
@@ -330,8 +482,7 @@ class DocumentClassifier:
         chosen = best_eligible if best_eligible is not None else best_fallback
         best_th = round(float(chosen[2]), 2)
         final_preds = [
-            "AUTRE" if float(conf) < best_th else top_cls
-            for conf, top_cls in zip(max_confs, raw_top_classes)
+            "AUTRE" if float(conf) < best_th else top_cls for conf, top_cls in zip(max_confs, raw_top_classes)
         ]
         self.rejection_threshold = best_th
         return (
@@ -356,7 +507,7 @@ class DocumentClassifier:
         if groups is not None and len(set(groups)) >= 2:
             g_arr = np.array(groups, dtype=object)
             n_splits = min(5, len(set(groups)))
-            splitter = StratifiedGroupKFold(n_splits=n_splits)
+            splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
             split_iter = list(splitter.split(x_arr, y_arr, g_arr))
         else:
             counts = Counter(labels)
@@ -409,7 +560,9 @@ class DocumentClassifier:
             for p, idx in zip(max_p, top_idx)
         ]
         eval_labels = sorted(set(labels))
-        f1m = round(float(f1_score(labels, oof_preds, labels=eval_labels, average="macro", zero_division=0)), 4)
+        f1m = round(
+            float(f1_score(labels, oof_preds, labels=eval_labels, average="macro", zero_division=0)), 4
+        )
         acc = round(float(accuracy_score(labels, oof_preds)), 4)
         brier = compute_multiclass_brier_score(labels, oof_probs, target_classes)
         return oof_probs, target_classes, f1m, acc, brier
@@ -513,7 +666,9 @@ class DocumentClassifier:
                 for p, idx in zip(oof_max, oof_idx)
             ]
             eval_labels = sorted(set(labels) | set(target_classes))
-            cv_f1 = round(float(f1_score(labels, oof_preds, labels=eval_labels, average="macro", zero_division=0)), 4)
+            cv_f1 = round(
+                float(f1_score(labels, oof_preds, labels=eval_labels, average="macro", zero_division=0)), 4
+            )
             cv_acc = round(float(accuracy_score(labels, oof_preds)), 4)
             if autre_fpr is None:
                 autre_fpr = compute_autre_fpr(labels, oof_preds)
@@ -561,7 +716,9 @@ class DocumentClassifier:
         preds = [self.predict(t).doc_type for t in cleaned]
 
         eval_labels = [lbl for lbl in ALL_EVAL_CLASSES if lbl in set(test_labels) or lbl in set(preds)]
-        f1m = round(float(f1_score(test_labels, preds, labels=eval_labels, average="macro", zero_division=0)), 4)
+        f1m = round(
+            float(f1_score(test_labels, preds, labels=eval_labels, average="macro", zero_division=0)), 4
+        )
         acc = round(float(accuracy_score(test_labels, preds)), 4)
         brier = compute_multiclass_brier_score(test_labels, raw_probs, classes)
         autre_fpr = compute_autre_fpr(test_labels, preds)
@@ -630,7 +787,7 @@ class DocumentClassifier:
 
     def save(self, path: str | Path) -> None:
         self.ensure_fitted()
-        target = Path(path)
+        target = _validate_safe_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "pipeline": self.pipeline,
@@ -642,14 +799,15 @@ class DocumentClassifier:
         with target.open("wb") as fh:
             pickle.dump(payload, fh)
         if self.last_report is not None:
-            manifest_path = target.with_suffix(".json")
+            manifest_path = _validate_safe_path(target.with_suffix(".json"))
             manifest_path.write_text(
                 json.dumps(self.last_report.to_dict(), ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
 
     def load(self, path: str | Path) -> "DocumentClassifier":
-        with Path(path).open("rb") as fh:
+        safe_path = _validate_safe_path(path)
+        with safe_path.open("rb") as fh:
             loaded = pickle.load(fh)
         if isinstance(loaded, dict) and "pipeline" in loaded:
             self.pipeline = loaded["pipeline"]
@@ -678,7 +836,7 @@ def export_oof_predictions(
     classes: Sequence[str],
 ) -> Path:
     """Exporte les prédictions OOF (probabilités par classe, confiance max, vérité terrain, doc_id) en CSV."""
-    target = Path(out_path)
+    target = _validate_safe_path(out_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     prob_cols = [f"prob_{cls}" for cls in classes]
     fieldnames = ["doc_id", "true_label", "pred_label", "confidence_max", *prob_cols]
@@ -707,20 +865,21 @@ def train_from_manifest(
     c_grid: Sequence[float] = DEFAULT_C_GRID,
 ) -> tuple[DocumentClassifier, ClassifierTrainingReport, dict[str, Any]]:
     """Charge un manifeste CSV généré par `build_doc_dataset.py`, entraîne en CV groupée, calibre sur val et évalue sur test."""
-    m_path = Path(manifest_path).resolve()
+    m_path = _validate_safe_path(manifest_path)
 
     def _read_txt(rel_or_abs: str) -> str:
         p = Path(rel_or_abs)
         if p.is_absolute():
-            if not p.exists():
-                raise FileNotFoundError(f"Texte OCR introuvable : {p}")
-            return p.read_text(encoding="utf-8")
+            safe_p = _validate_safe_path(p)
+            if not safe_p.exists():
+                raise FileNotFoundError(f"Texte OCR introuvable : {safe_p}")
+            return safe_p.read_text(encoding="utf-8")
         if p.exists():
-            return p.read_text(encoding="utf-8")
+            return _validate_safe_path(p).read_text(encoding="utf-8")
         for parent in m_path.parents:
             cand = parent / p
             if cand.exists():
-                return cand.read_text(encoding="utf-8")
+                return _validate_safe_path(cand).read_text(encoding="utf-8")
         raise FileNotFoundError(f"Texte OCR introuvable pour '{rel_or_abs}' depuis '{m_path}'")
 
     train_rows: list[dict[str, str]] = []

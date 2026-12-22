@@ -11,10 +11,34 @@ from app.core.security import hash_password
 from app.models.entities import PurchaseOrder, User, UserRole
 
 DEFAULT_USERS = [
-    ("admin@documind.ai", "admin_initial_password", "AdminDocuMind2026!", "Administrateur Plateforme", UserRole.ADMIN),
-    ("analyst@documind.ai", "analyst_initial_password", "AnalystDocuMind2026!", "Analyste Back-Office", UserRole.ANALYST),
-    ("auditor@documind.ai", "auditor_initial_password", "AuditorDocuMind2026!", "Auditeur Conformité", UserRole.AUDITOR),
-    ("n8n@documind.ai", "n8n_initial_password", "N8nServiceDocuMind2026!", "Service Orchestrateur n8n", UserRole.SERVICE_N8N),
+    (
+        "admin@documind.ai",
+        "admin_initial_password",
+        "AdminDocuMind2026!",
+        "Administrateur Plateforme",
+        UserRole.ADMIN,
+    ),
+    (
+        "analyst@documind.ai",
+        "analyst_initial_password",
+        "AnalystDocuMind2026!",
+        "Analyste Back-Office",
+        UserRole.ANALYST,
+    ),
+    (
+        "auditor@documind.ai",
+        "auditor_initial_password",
+        "AuditorDocuMind2026!",
+        "Auditeur Conformité",
+        UserRole.AUDITOR,
+    ),
+    (
+        "n8n@documind.ai",
+        "n8n_initial_password",
+        "N8nServiceDocuMind2026!",
+        "Service Orchestrateur n8n",
+        UserRole.SERVICE_N8N,
+    ),
 ]
 
 DEFAULT_PURCHASE_ORDERS = [
@@ -45,9 +69,7 @@ def seed_database(db: Session) -> None:
             )
 
     for po_number, vendor_name, tax_id, amount_ttc, currency in DEFAULT_PURCHASE_ORDERS:
-        existing_po = db.scalar(
-            select(PurchaseOrder).where(PurchaseOrder.po_number == po_number)
-        )
+        existing_po = db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == po_number))
         if existing_po is None:
             db.add(
                 PurchaseOrder(

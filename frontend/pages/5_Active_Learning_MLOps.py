@@ -95,9 +95,7 @@ with left_col:
 
     st.markdown("##### Mémoire few-shot par type")
     fs_map = status_data.get("few_shot_memory_by_type") or {}
-    df_fs = pd.DataFrame(
-        [{"Type documentaire": k, "Exemples validés HITL": v} for k, v in fs_map.items()]
-    )
+    df_fs = pd.DataFrame([{"Type documentaire": k, "Exemples validés HITL": v} for k, v in fs_map.items()])
     st.dataframe(df_fs, use_container_width=True, hide_index=True)
 
 with right_col:

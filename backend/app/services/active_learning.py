@@ -158,54 +158,62 @@ class STPMetaCalibrator:
 
         # 75 cas STP sûrs nominaux (y = 1)
         for _ in range(75):
-            rows.append([
-                float(rng.uniform(0.84, 0.98)),
-                float(rng.uniform(0.76, 0.98)),
-                float(rng.uniform(0.82, 0.98)),
-                float(rng.choice([1.0, 1.0, 0.92])),
-                float(rng.uniform(0.80, 1.0)),
-                float(rng.uniform(0.76, 0.95)),
-                float(rng.uniform(0.78, 0.98)),
-            ])
+            rows.append(
+                [
+                    float(rng.uniform(0.84, 0.98)),
+                    float(rng.uniform(0.76, 0.98)),
+                    float(rng.uniform(0.82, 0.98)),
+                    float(rng.choice([1.0, 1.0, 0.92])),
+                    float(rng.uniform(0.80, 1.0)),
+                    float(rng.uniform(0.76, 0.95)),
+                    float(rng.uniform(0.78, 0.98)),
+                ]
+            )
             labels.append(1)
 
         # 15 cas limites légitimes (scan bruité mais validé sans correction -> y = 1)
         for _ in range(15):
-            rows.append([
-                float(rng.uniform(0.70, 0.86)),
-                float(rng.uniform(0.62, 0.84)),
-                float(rng.uniform(0.72, 0.88)),
-                float(rng.choice([0.90, 1.0])),
-                float(rng.uniform(0.72, 0.92)),
-                float(rng.uniform(0.60, 0.80)),
-                float(rng.uniform(0.68, 0.90)),
-            ])
+            rows.append(
+                [
+                    float(rng.uniform(0.70, 0.86)),
+                    float(rng.uniform(0.62, 0.84)),
+                    float(rng.uniform(0.72, 0.88)),
+                    float(rng.choice([0.90, 1.0])),
+                    float(rng.uniform(0.72, 0.92)),
+                    float(rng.uniform(0.60, 0.80)),
+                    float(rng.uniform(0.68, 0.90)),
+                ]
+            )
             labels.append(1)
 
         # 75 cas clairement NEEDS_HITL (y = 0)
         for _ in range(75):
-            rows.append([
-                float(rng.uniform(0.45, 0.90)),
-                float(rng.uniform(0.40, 0.86)),
-                float(rng.uniform(0.40, 0.84)),
-                float(rng.uniform(0.30, 0.85)),
-                float(rng.uniform(0.35, 0.84)),
-                float(rng.uniform(0.20, 0.76)),
-                float(rng.uniform(0.15, 0.82)),
-            ])
+            rows.append(
+                [
+                    float(rng.uniform(0.45, 0.90)),
+                    float(rng.uniform(0.40, 0.86)),
+                    float(rng.uniform(0.40, 0.84)),
+                    float(rng.uniform(0.30, 0.85)),
+                    float(rng.uniform(0.35, 0.84)),
+                    float(rng.uniform(0.20, 0.76)),
+                    float(rng.uniform(0.15, 0.82)),
+                ]
+            )
             labels.append(0)
 
         # 15 cas piégeux (confiance OCR/Classif correcte mais erreur métier ou montant subtil -> y = 0)
         for _ in range(15):
-            rows.append([
-                float(rng.uniform(0.82, 0.95)),
-                float(rng.uniform(0.75, 0.92)),
-                float(rng.uniform(0.78, 0.91)),
-                float(rng.choice([0.50, 0.70, 0.80])),
-                float(rng.uniform(0.75, 0.95)),
-                float(rng.uniform(0.62, 0.84)),
-                float(rng.uniform(0.45, 0.78)),
-            ])
+            rows.append(
+                [
+                    float(rng.uniform(0.82, 0.95)),
+                    float(rng.uniform(0.75, 0.92)),
+                    float(rng.uniform(0.78, 0.91)),
+                    float(rng.choice([0.50, 0.70, 0.80])),
+                    float(rng.uniform(0.75, 0.95)),
+                    float(rng.uniform(0.62, 0.84)),
+                    float(rng.uniform(0.45, 0.78)),
+                ]
+            )
             labels.append(0)
 
         return np.array(rows, dtype=np.float64), np.array(labels, dtype=np.int64)
@@ -293,10 +301,12 @@ class STPMetaCalibrator:
         if real_count > 0:
             x_all = np.vstack([x_oof, np.array(hitl_x, dtype=np.float64)])
             y_all = np.concatenate([y_oof, np.array(hitl_y, dtype=np.int64)])
-            w_all = np.concatenate([
-                np.ones(len(x_oof), dtype=np.float64),
-                np.full(real_count, 3.0, dtype=np.float64),
-            ])
+            w_all = np.concatenate(
+                [
+                    np.ones(len(x_oof), dtype=np.float64),
+                    np.full(real_count, 3.0, dtype=np.float64),
+                ]
+            )
         else:
             x_all, y_all = x_oof, y_oof
             w_all = np.ones(len(x_oof), dtype=np.float64)
@@ -532,9 +542,7 @@ def get_meta_calibrator(model_registry_dir: Optional[str | Path] = None) -> STPM
 
 def extract_field_completeness_and_min_conf(extracted_data: dict[str, Any]) -> tuple[float, float]:
     """Calcule le taux de champs remplis et la confiance minimale sur les champs scalaires extraits."""
-    scalar_nodes = [
-        v for k, v in (extracted_data or {}).items() if k != "line_items" and isinstance(v, dict)
-    ]
+    scalar_nodes = [v for k, v in (extracted_data or {}).items() if k != "line_items" and isinstance(v, dict)]
     if not scalar_nodes:
         return 0.0, 0.0
     filled = [n for n in scalar_nodes if n.get("value") is not None]
@@ -683,9 +691,7 @@ class ActiveLearningService:
         if self.db is not None:
             docs = self.db.scalars(
                 select(Document).where(
-                    Document.status.in_(
-                        [DocStatus.VALIDATED, DocStatus.AUTO_VALIDATED, DocStatus.REJECTED]
-                    )
+                    Document.status.in_([DocStatus.VALIDATED, DocStatus.AUTO_VALIDATED, DocStatus.REJECTED])
                 )
             ).all()
 
@@ -772,9 +778,7 @@ class ActiveLearningService:
         """Déclenche automatiquement un ré-entraînement incrémental tous les N dossiers validés en HITL."""
         if self.db is None or settings.auto_retrain_every_n_hitl <= 0:
             return None
-        validated_docs = self.db.scalars(
-            select(Document).where(Document.status == DocStatus.VALIDATED)
-        ).all()
+        validated_docs = self.db.scalars(select(Document).where(Document.status == DocStatus.VALIDATED)).all()
         n_val = len(validated_docs)
         if n_val > 0 and (n_val % settings.auto_retrain_every_n_hitl) == 0:
             return self.retrain_from_hitl()
@@ -792,9 +796,7 @@ class ActiveLearningService:
         recent_confidences: list[float] = []
 
         if self.db is not None:
-            docs = self.db.scalars(
-                select(Document).order_by(Document.created_at.desc())
-            ).all()
+            docs = self.db.scalars(select(Document).order_by(Document.created_at.desc())).all()
             for doc in docs:
                 if doc.global_confidence is not None:
                     recent_confidences.append(float(doc.global_confidence))

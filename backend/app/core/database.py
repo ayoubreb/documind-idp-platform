@@ -10,11 +10,7 @@ class Base(DeclarativeBase):
     """Classe de base déclarative SQLAlchemy 2.0."""
 
 
-connect_args = (
-    {"check_same_thread": False}
-    if settings.database_url.startswith("sqlite")
-    else {}
-)
+connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
 
 engine = create_engine(
     settings.database_url,

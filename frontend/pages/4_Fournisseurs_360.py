@@ -105,9 +105,11 @@ with d_left:
     p3.metric("RIB référent", "Validé" if dossier["has_validated_rib"] else "Absent")
     p4.metric(
         "Attestation",
-        "Valide"
-        if dossier["has_valid_attestation"]
-        else ("Expirée" if dossier["has_expired_attestation"] else "Absente"),
+        (
+            "Valide"
+            if dossier["has_valid_attestation"]
+            else ("Expirée" if dossier["has_expired_attestation"] else "Absente")
+        ),
     )
 
 with d_right:

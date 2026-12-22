@@ -1,5 +1,6 @@
 """Étape 1 du pipeline IA : Rastérisation 300 DPI (PyMuPDF), prétraitement OpenCV, détection de tableaux & rendu annoté."""
 
+import math
 from pathlib import Path
 from typing import Any, Optional
 
@@ -26,9 +27,7 @@ def rasterize_document(file_path: str | Path, dpi: int = 300) -> list[np.ndarray
         with fitz.open(path) as doc:
             for page in doc:
                 pix = page.get_pixmap(matrix=matrix, alpha=False)
-                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
-                    pix.height, pix.width, pix.n
-                )
+                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
                 bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
                 pages.append(bgr)
         return pages
@@ -83,7 +82,7 @@ def detect_skew_angle(gray: np.ndarray) -> float:
 def deskew_image(gray: np.ndarray) -> tuple[np.ndarray, float]:
     """Redresse une image en niveaux de gris par rotation affine bicubique."""
     angle = detect_skew_angle(gray)
-    if angle == 0.0:
+    if math.isclose(angle, 0.0, abs_tol=1e-9):
         return gray, 0.0
 
     h, w = gray.shape[:2]
@@ -104,9 +103,7 @@ def _fast_nlm_denoise(gray: np.ndarray, h: float = 10.0) -> np.ndarray:
     height, width = gray.shape[:2]
     max_dim = max(height, width)
     if max_dim <= 1600:
-        return cv2.fastNlMeansDenoising(
-            gray, None, h=h, templateWindowSize=7, searchWindowSize=15
-        )
+        return cv2.fastNlMeansDenoising(gray, None, h=h, templateWindowSize=7, searchWindowSize=15)
 
     # Estimation du champ de bruit à demi-résolution pour préserver la netteté 300 DPI des glyphes
     scale = 1400.0 / float(max_dim)
@@ -115,9 +112,7 @@ def _fast_nlm_denoise(gray: np.ndarray, h: float = 10.0) -> np.ndarray:
         (max(1, int(width * scale)), max(1, int(height * scale))),
         interpolation=cv2.INTER_AREA,
     )
-    small_denoised = cv2.fastNlMeansDenoising(
-        small, None, h=h, templateWindowSize=7, searchWindowSize=15
-    )
+    small_denoised = cv2.fastNlMeansDenoising(small, None, h=h, templateWindowSize=7, searchWindowSize=15)
     noise_small = small.astype(np.int16) - small_denoised.astype(np.int16)
     noise_full = cv2.resize(noise_small, (width, height), interpolation=cv2.INTER_LINEAR)
     cleaned = np.clip(gray.astype(np.int16) - noise_full, 0, 255).astype(np.uint8)
@@ -126,11 +121,7 @@ def _fast_nlm_denoise(gray: np.ndarray, h: float = 10.0) -> np.ndarray:
 
 def preprocess_page(image: np.ndarray, enable_opencv: bool = True) -> np.ndarray:
     """Applique la chaîne complète Section 6.2 : niveaux de gris -> deskew -> denoise -> CLAHE."""
-    gray = (
-        cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        if image.ndim == 3
-        else image.copy()
-    )
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image.copy()
     if not enable_opencv:
         return gray
 
@@ -169,9 +160,9 @@ def extract_embedded_pdf_blocks(
     if path.suffix.lower() != ".pdf" or not path.exists():
         return []
 
-    extracted: list[
-        tuple[int, tuple[float, float, float, float], tuple[float, float, float, float], str]
-    ] = []
+    extracted: list[tuple[int, tuple[float, float, float, float], tuple[float, float, float, float], str]] = (
+        []
+    )
     y_offset = 0.0
     with fitz.open(path) as doc:
         for page_idx, page in enumerate(doc):
@@ -184,9 +175,7 @@ def extract_embedded_pdf_blocks(
                 for line in block.get("lines", []):
                     spans = line.get("spans", [])
                     line_txt = " ".join(
-                        str(sp.get("text", "")).strip()
-                        for sp in spans
-                        if str(sp.get("text", "")).strip()
+                        str(sp.get("text", "")).strip() for sp in spans if str(sp.get("text", "")).strip()
                     ).strip()
                     if not line_txt:
                         continue
@@ -231,9 +220,7 @@ def detect_table_regions(image: np.ndarray) -> list[tuple[float, float, float, f
     if h < 40 or w < 40:
         return []
 
-    inv = cv2.adaptiveThreshold(
-        gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 15, 8
-    )
+    inv = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 15, 8)
     horiz_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(25, w // 18), 1))
     vert_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(20, h // 25)))
 

@@ -15,7 +15,10 @@ except ImportError:  # pragma: no cover
     import fitz
 
 _HEADER_DOC_ID_RE = re.compile(
-    r"(?:Facture\s*(?:N[°oº.]?|#)?|Bon\s+de\s+Commande\s*(?:N[°oº.]?)?|Certificat\s*(?:N[°oº.]?)?)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-/]{2,25})",
+    r"(?:Facture|Bon[ \t]{1,4}de[ \t]{1,4}Commande|Certificat)"
+    r"(?:[ \t]{0,4}(?:N[°oº.]?|#))?"
+    r"(?:[ \t]{0,4}[:\-])?"
+    r"[ \t]{0,4}([A-Z0-9][A-Z0-9\-/]{2,25})",
     re.IGNORECASE,
 )
 

@@ -110,9 +110,7 @@ class Supplier360Service:
         self.db = db
         self.reference_date = reference_date or date.today()
 
-    def _build_buckets(
-        self, exclude_doc_id: Optional[UUID] = None
-    ) -> list[_SupplierBucket]:
+    def _build_buckets(self, exclude_doc_id: Optional[UUID] = None) -> list[_SupplierBucket]:
         if self.db is None:
             return []
 
@@ -137,9 +135,7 @@ class Supplier360Service:
             if b is not None:
                 b.purchase_orders.append(po)
 
-        docs = self.db.scalars(
-            select(Document).order_by(Document.created_at.desc())
-        ).all()
+        docs = self.db.scalars(select(Document).order_by(Document.created_at.desc())).all()
         for doc in docs:
             if exclude_doc_id is not None and doc.id == exclude_doc_id:
                 continue
