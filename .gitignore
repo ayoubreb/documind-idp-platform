@@ -31,7 +31,14 @@ Cahier_des_Charges_Technique_DocuMind_AI-v2.docx
 data/
 datasets/
 datasets/generated/
+datasets/pdfs/
+datasets/ocr_texts/
+datasets/hf_french_invoices/
+datasets/smoke_150/
+datasets/*.csv
+datasets/*.json
 datasets/generate_synthetic_docs.py
+.hf_cache/
 
 # IDE / OS
 .vscode/

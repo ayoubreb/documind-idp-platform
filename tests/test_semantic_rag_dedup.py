@@ -31,13 +31,25 @@ def test_chantier3_sample_weight_no_duplication_and_20_hitl_threshold_guard() ->
     assert m_small["recommended_stp_threshold"] == 0.85
     assert "heuristic_fallback" in m_small["threshold_policy"]
 
-    # À partir de 20 dossiers HITL (ex: 24 observations), la calibration Conformal Prediction prend le relais
-    large_x = [[0.95, 0.94, 0.94, 1.0, 0.96, 0.90, 0.96] for _ in range(12)] + [
+    # Entre 20 et 59 dossiers HITL -> mode shadow (calcule et logge sans remplacer 0.85)
+    shadow_x = [[0.95, 0.94, 0.94, 1.0, 0.96, 0.90, 0.96] for _ in range(12)] + [
         [0.58, 0.62, 0.52, 0.45, 0.55, 0.40, 0.45] for _ in range(12)
     ]
-    large_y = [1] * 12 + [0] * 12
+    shadow_y = [1] * 12 + [0] * 12
+    m_shadow = cal.fit_with_conformal_calibration(hitl_x=shadow_x, hitl_y=shadow_y)
+    assert m_shadow["hitl_observations_used"] == 24
+    assert m_shadow["deployment_mode"] == "shadow"
+    assert m_shadow["recommended_stp_threshold"] == 0.85
+    assert "shadow_mode" in m_shadow["threshold_policy"]
+
+    # À partir de 60 dossiers HITL ET >= 10 exceptions, le mode actif prend le relais
+    large_x = [[0.95, 0.94, 0.94, 1.0, 0.96, 0.90, 0.96] for _ in range(48)] + [
+        [0.58, 0.62, 0.52, 0.45, 0.55, 0.40, 0.45] for _ in range(12)
+    ]
+    large_y = [1] * 48 + [0] * 12
     m_large = cal.fit_with_conformal_calibration(hitl_x=large_x, hitl_y=large_y)
-    assert m_large["hitl_observations_used"] == 24
+    assert m_large["hitl_observations_used"] == 60
+    assert m_large["deployment_mode"] == "active"
     assert "conformal_calibrated" in m_large["threshold_policy"]
     assert 0.78 <= m_large["recommended_stp_threshold"] <= 0.95
 

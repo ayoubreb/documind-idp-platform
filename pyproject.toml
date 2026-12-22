@@ -17,3 +17,9 @@ exclude = [".venv", "venv", "backend/alembic/versions"]
 [tool.ruff.lint]
 select = ["E", "F", "W"]
 ignore = ["E501"]
+
+[tool.pyrefly]
+search-path = [".", "backend"]
+
+[tool.pyright]
+extraPaths = ["backend"]
