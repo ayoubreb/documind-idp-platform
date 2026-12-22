@@ -1,7 +1,7 @@
 """Script CLI de peuplement initial (délègue à app.core.seed pour éviter tout conflit avec le package alembic)."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:

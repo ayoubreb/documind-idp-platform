@@ -1,9 +1,9 @@
 """Moteur de règles déterministes de conformité Procure-to-Pay (R1–R5) & Modèle S_global (Section 6)."""
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
-import re
 from typing import Any, Optional
 from uuid import UUID
 
@@ -11,7 +11,14 @@ from rapidfuzz import fuzz
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.entities import DocStatus, DocType, Document, Extraction, PurchaseOrder, Severity
+from app.models.entities import (
+    DocStatus,
+    DocType,
+    Document,
+    Extraction,
+    PurchaseOrder,
+    Severity,
+)
 
 AUTHORIZED_TVA_RATES = {
     Decimal("0"),
@@ -131,7 +138,9 @@ def compute_global_confidence(
 class ComplianceEngine:
     """Moteur d'évaluation des règles déterministes R1 à R5."""
 
-    def __init__(self, db: Optional[Session] = None, reference_date: Optional[date] = None) -> None:
+    def __init__(
+        self, db: Optional[Session] = None, reference_date: Optional[date] = None
+    ) -> None:
         self.db = db
         self.reference_date = reference_date or date.today()
 
@@ -150,7 +159,9 @@ class ComplianceEngine:
             self._check_r1b_line_items(extracted_data, findings)
 
         if dtype == "FACTURE":
-            self._check_r2_duplicate_invoice(extracted_data, current_document_id, findings)
+            self._check_r2_duplicate_invoice(
+                extracted_data, current_document_id, findings
+            )
             matched_po_id = self._check_r4_po_match(extracted_data, findings)
 
         if dtype in {"RIB", "FACTURE"}:
@@ -167,7 +178,9 @@ class ComplianceEngine:
             p_crit=p_crit,
         )
 
-    def _check_r1_tva(self, data: dict[str, Any], findings: list[ComplianceFinding]) -> None:
+    def _check_r1_tva(
+        self, data: dict[str, Any], findings: list[ComplianceFinding]
+    ) -> None:
         """R1 — TVA_MISMATCH (CRITICAL) : |HT + TVA - TTC| <= 0.02 et cohérence taux TVA."""
         ht = _to_decimal(_val(data, "amount_ht"))
         tva = _to_decimal(_val(data, "amount_tva"))
@@ -190,7 +203,9 @@ class ComplianceEngine:
                 ComplianceFinding(
                     rule_code="TVA_MISMATCH",
                     severity=Severity.CRITICAL,
-                    description=(f"HT ({ht:.2f}) + TVA ({tva:.2f}) = {expected_ttc:.2f} != TTC ({ttc:.2f})"),
+                    description=(
+                        f"HT ({ht:.2f}) + TVA ({tva:.2f}) = {expected_ttc:.2f} != TTC ({ttc:.2f})"
+                    ),
                 )
             )
             return
@@ -207,7 +222,9 @@ class ComplianceEngine:
                         )
                     )
                     return
-                expected_tva = (ht * tva_rate / Decimal("100")).quantize(Decimal("0.01"))
+                expected_tva = (ht * tva_rate / Decimal("100")).quantize(
+                    Decimal("0.01")
+                )
                 if abs(expected_tva - tva) > Decimal("0.05"):
                     findings.append(
                         ComplianceFinding(
@@ -220,7 +237,10 @@ class ComplianceEngine:
                     )
             else:
                 effective_rate = (tva * Decimal("100") / ht).quantize(Decimal("0.1"))
-                if not any(abs(effective_rate - r) <= Decimal("0.2") for r in AUTHORIZED_TVA_RATES):
+                if not any(
+                    abs(effective_rate - r) <= Decimal("0.2")
+                    for r in AUTHORIZED_TVA_RATES
+                ):
                     findings.append(
                         ComplianceFinding(
                             rule_code="TVA_MISMATCH",
@@ -231,7 +251,9 @@ class ComplianceEngine:
                         )
                     )
 
-    def _check_r1b_line_items(self, data: dict[str, Any], findings: list[ComplianceFinding]) -> None:
+    def _check_r1b_line_items(
+        self, data: dict[str, Any], findings: list[ComplianceFinding]
+    ) -> None:
         """R1b — LINE_ITEMS_MISMATCH (CRITICAL) : cohérence Qté × PU HT et somme des lignes vs Total HT."""
         raw_items = data.get("line_items")
         if not isinstance(raw_items, list) or not raw_items:
@@ -264,7 +286,11 @@ class ComplianceEngine:
             sum_lines += line_tot
 
         ht = _to_decimal(_val(data, "amount_ht"))
-        if parsed_count > 0 and ht is not None and abs(sum_lines - ht) > Decimal("0.05"):
+        if (
+            parsed_count > 0
+            and ht is not None
+            and abs(sum_lines - ht) > Decimal("0.05")
+        ):
             findings.append(
                 ComplianceFinding(
                     rule_code="LINE_ITEMS_MISMATCH",
@@ -323,7 +349,9 @@ class ComplianceEngine:
                 )
                 return
 
-    def _check_r3_iban(self, dtype: str, data: dict[str, Any], findings: list[ComplianceFinding]) -> None:
+    def _check_r3_iban(
+        self, dtype: str, data: dict[str, Any], findings: list[ComplianceFinding]
+    ) -> None:
         """R3 — INVALID_IBAN (CRITICAL) : clé Modulo 97 ISO 13616."""
         iban = _val(data, "iban")
         if dtype == "RIB" and not iban:
@@ -345,7 +373,9 @@ class ComplianceEngine:
                 )
             )
 
-    def _check_r4_po_match(self, data: dict[str, Any], findings: list[ComplianceFinding]) -> Optional[UUID]:
+    def _check_r4_po_match(
+        self, data: dict[str, Any], findings: list[ComplianceFinding]
+    ) -> Optional[UUID]:
         """R4 — PO_AMOUNT_DIFF (CRITICAL / MEDIUM) : rapprochement PO + RapidFuzz >= 85% + tolérance 2%."""
         po_ref = _norm_str(_val(data, "po_reference"))
         if not po_ref:
@@ -361,7 +391,9 @@ class ComplianceEngine:
         if self.db is None:
             return None
 
-        po = self.db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == po_ref))
+        po = self.db.scalar(
+            select(PurchaseOrder).where(PurchaseOrder.po_number == po_ref)
+        )
         if po is None:
             findings.append(
                 ComplianceFinding(

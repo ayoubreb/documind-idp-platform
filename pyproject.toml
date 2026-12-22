@@ -11,21 +11,18 @@ addopts = "-q"
 
 [tool.ruff]
 target-version = "py311"
-line-length = 110
-exclude = [".venv", "venv", "backend/alembic/versions"]
+line-length = 88
+exclude = [".venv", "venv", "datasets", "notebooks", "backend/alembic/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W"]
+select = ["E", "F", "I"]
 ignore = ["E501"]
 
-[tool.pyrefly]
-search-path = [".", "backend"]
-
-[tool.pyright]
-extraPaths = ["backend"]
+[tool.ruff.lint.isort]
+known-first-party = ["ai_pipeline", "app", "performance"]
 
 [tool.black]
-line-length = 110
+line-length = 88
 target-version = ["py311"]
 extend-exclude = '''
 /(
@@ -36,3 +33,9 @@ extend-exclude = '''
   | backend/alembic/versions
 )/
 '''
+
+[tool.pyrefly]
+search-path = [".", "backend"]
+
+[tool.pyright]
+extraPaths = ["backend"]

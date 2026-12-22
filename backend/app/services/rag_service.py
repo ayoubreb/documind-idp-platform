@@ -1,7 +1,7 @@
 """Chantier 4 : Indexation Vectorielle pgvector/SQLite, Dédoublonnage Sémantique R2b & Assistant RAG Auditeur Hybride."""
 
-from decimal import Decimal
 import re
+from decimal import Decimal
 from typing import Any, Optional
 from uuid import UUID
 
@@ -53,7 +53,11 @@ def build_embedding_service() -> ResilientEmbeddingService:
 
 def _split_ocr_into_passages(raw_ocr_text: str, max_chars: int = 380) -> list[str]:
     """Découpe le texte OCR en passages de lignes intactes pour garantir des citations exactes vérifiables."""
-    lines = [ln.strip() for ln in (raw_ocr_text or "").splitlines() if ln.strip() and ln.strip() != "---"]
+    lines = [
+        ln.strip()
+        for ln in (raw_ocr_text or "").splitlines()
+        if ln.strip() and ln.strip() != "---"
+    ]
     if not lines:
         return []
 
@@ -104,7 +108,9 @@ class HybridAuditRAGService:
             flat_vals = [
                 f"{k}: {v.get('value')}"
                 for k, v in (extracted_data or {}).items()
-                if k != "line_items" and isinstance(v, dict) and v.get("value") is not None
+                if k != "line_items"
+                and isinstance(v, dict)
+                and v.get("value") is not None
             ]
             summary_txt = " | ".join(flat_vals) or doc.filename
         chunk_specs.append(("DOCUMENT_SUMMARY", summary_txt))
@@ -172,7 +178,9 @@ class HybridAuditRAGService:
         pg_sim_by_doc: dict[UUID, float] = {}
         bind = self.db.get_bind()
         if bind is not None and bind.dialect.name == "postgresql":
-            vec_literal = "[" + ",".join(f"{float(v):.6f}" for v in doc_summary_vec) + "]"
+            vec_literal = (
+                "[" + ",".join(f"{float(v):.6f}" for v in doc_summary_vec) + "]"
+            )
             sql = text(
                 "SELECT dc.document_id, 1 - (dc.embedding <=> CAST(:qvec AS vector)) AS cos_sim "
                 "FROM document_chunks dc "
@@ -186,7 +194,11 @@ class HybridAuditRAGService:
             try:
                 for row in self.db.execute(
                     sql,
-                    {"qvec": vec_literal, "emodel": embedding_model, "dtype": dtype.value},
+                    {
+                        "qvec": vec_literal,
+                        "emodel": embedding_model,
+                        "dtype": dtype.value,
+                    },
                 ).all():
                     pg_sim_by_doc[UUID(str(row[0]))] = float(row[1])
             except Exception:
@@ -226,7 +238,8 @@ class HybridAuditRAGService:
                     (
                         c
                         for c in other_doc.chunks
-                        if c.chunk_type == "DOCUMENT_SUMMARY" and c.embedding_model == embedding_model
+                        if c.chunk_type == "DOCUMENT_SUMMARY"
+                        and c.embedding_model == embedding_model
                     ),
                     None,
                 )
@@ -242,7 +255,11 @@ class HybridAuditRAGService:
             if cos_sim < threshold:
                 continue
 
-            same_ttc = cur_ttc is not None and o_ttc is not None and abs(cur_ttc - o_ttc) <= Decimal("0.02")
+            same_ttc = (
+                cur_ttc is not None
+                and o_ttc is not None
+                and abs(cur_ttc - o_ttc) <= Decimal("0.02")
+            )
             ref_sim = float(fuzz.WRatio(cur_ref, o_ref)) if (cur_ref and o_ref) else 0.0
             close_ref = ref_sim >= 88.0
 
@@ -263,7 +280,9 @@ class HybridAuditRAGService:
             if same_ttc and cur_ttc is not None:
                 reason_parts.append(f"TTC identique ({cur_ttc:.2f})")
             if close_ref:
-                reason_parts.append(f"réf. proche '{cur_ref}'~'{o_ref}' ({ref_sim:.1f}%)")
+                reason_parts.append(
+                    f"réf. proche '{cur_ref}'~'{o_ref}' ({ref_sim:.1f}%)"
+                )
 
             return ComplianceFinding(
                 rule_code="SEMANTIC_DUPLICATE",
@@ -282,7 +301,9 @@ class HybridAuditRAGService:
             self.build_and_store_chunks(doc, ext.raw_ocr_text or "", payload)
             self.db.commit()
 
-    def _generate_llm_answer(self, question: str, context_block: str) -> tuple[Optional[str], str]:
+    def _generate_llm_answer(
+        self, question: str, context_block: str
+    ) -> tuple[Optional[str], str]:
         """Tente une synthèse RAG ancrée via Gemini ou Ollama (temperature=0.0), sinon repli déterministe."""
         backend = (settings.llm_backend or "ollama").strip().lower()
         user_msg = f"Question de l'auditeur :\n{question}\n\nSources vérifiées :\n{context_block}"
@@ -299,9 +320,13 @@ class HybridAuditRAGService:
             }
             try:
                 with httpx.Client(timeout=20.0) as client:
-                    resp = client.post(url, params={"key": settings.gemini_api_key}, json=payload)
+                    resp = client.post(
+                        url, params={"key": settings.gemini_api_key}, json=payload
+                    )
                     resp.raise_for_status()
-                    ans = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                    ans = resp.json()["candidates"][0]["content"]["parts"][0][
+                        "text"
+                    ].strip()
                     if ans:
                         return ans, f"gemini:{settings.gemini_model}"
             except Exception:
@@ -309,7 +334,9 @@ class HybridAuditRAGService:
 
         if backend == "ollama":
             try:
-                rag_timeout = httpx.Timeout(connect=4.0, read=15.0, write=10.0, pool=4.0)
+                rag_timeout = httpx.Timeout(
+                    connect=4.0, read=15.0, write=10.0, pool=4.0
+                )
                 with httpx.Client(timeout=rag_timeout) as client:
                     resp = client.post(
                         f"{settings.ollama_base_url.rstrip('/')}/api/chat",
@@ -324,7 +351,9 @@ class HybridAuditRAGService:
                         },
                     )
                     resp.raise_for_status()
-                    ans = str(resp.json().get("message", {}).get("content") or "").strip()
+                    ans = str(
+                        resp.json().get("message", {}).get("content") or ""
+                    ).strip()
                     if ans:
                         return ans, f"ollama:{settings.ollama_model}"
             except Exception:
@@ -358,7 +387,9 @@ class HybridAuditRAGService:
                 currencies.add(cit.currency)
 
             anom_txt = (
-                f" • Anomalies : `{', '.join(cit.anomalies)}`" if cit.anomalies else " • Conformité : `RAS`"
+                f" • Anomalies : `{', '.join(cit.anomalies)}`"
+                if cit.anomalies
+                else " • Conformité : `RAS`"
             )
             amt_txt = (
                 f" • Montant TTC : **{cit.amount_ttc} {cit.currency or ''}**".rstrip()
@@ -373,7 +404,9 @@ class HybridAuditRAGService:
 
         if total_ttc > Decimal("0"):
             cur_label = "/".join(sorted(currencies)) if currencies else "MAD/EUR"
-            lines_out.append(f"\n**Cumul financier TTC des sources citées** : `{total_ttc:.2f} {cur_label}`.")
+            lines_out.append(
+                f"\n**Cumul financier TTC des sources citées** : `{total_ttc:.2f} {cur_label}`."
+            )
         return "\n".join(lines_out)
 
     def query(self, req: RAGQueryRequest) -> RAGQueryResponse:
@@ -415,19 +448,28 @@ class HybridAuditRAGService:
                 continue
             if req.has_anomaly is False and unresolved_codes:
                 continue
-            if rule_filter and rule_filter not in {a.rule_code.upper() for a in doc.anomalies}:
+            if rule_filter and rule_filter not in {
+                a.rule_code.upper() for a in doc.anomalies
+            }:
                 continue
 
-            vendor_str = str(_val(payload, "vendor_name") or _val(payload, "account_holder") or "")
+            vendor_str = str(
+                _val(payload, "vendor_name") or _val(payload, "account_holder") or ""
+            )
             if v_filter and (
-                v_filter not in vendor_str.lower() and fuzz.partial_ratio(v_filter, vendor_str.lower()) < 82.0
+                v_filter not in vendor_str.lower()
+                and fuzz.partial_ratio(v_filter, vendor_str.lower()) < 82.0
             ):
                 continue
 
             ttc_dec = _to_decimal(_val(payload, "amount_ttc"))
-            if req.min_amount_ttc is not None and (ttc_dec is None or ttc_dec < req.min_amount_ttc):
+            if req.min_amount_ttc is not None and (
+                ttc_dec is None or ttc_dec < req.min_amount_ttc
+            ):
                 continue
-            if req.max_amount_ttc is not None and (ttc_dec is None or ttc_dec > req.max_amount_ttc):
+            if req.max_amount_ttc is not None and (
+                ttc_dec is None or ttc_dec > req.max_amount_ttc
+            ):
                 continue
 
             self._ensure_doc_indexed(doc, ext)
@@ -438,13 +480,29 @@ class HybridAuditRAGService:
             tok
             for tok in re.findall(r"[a-zA-ZÀ-ÿ0-9]{3,}", req.query.lower())
             if tok
-            not in {"les", "des", "une", "dans", "pour", "avec", "quel", "quels", "quelles", "sont", "est"}
+            not in {
+                "les",
+                "des",
+                "une",
+                "dans",
+                "pour",
+                "avec",
+                "quel",
+                "quels",
+                "quelles",
+                "sont",
+                "est",
+            }
         }
 
-        scored_chunks: list[tuple[float, Document, dict[str, Any], list[str], DocumentChunk]] = []
+        scored_chunks: list[
+            tuple[float, Document, dict[str, Any], list[str], DocumentChunk]
+        ] = []
 
         for doc, _ext, payload, anom_codes in filtered_docs:
-            best_for_doc: Optional[tuple[float, Document, dict[str, Any], list[str], DocumentChunk]] = None
+            best_for_doc: Optional[
+                tuple[float, Document, dict[str, Any], list[str], DocumentChunk]
+            ] = None
             for chunk in doc.chunks:
                 if chunk.embedding_model == q_embed_model and chunk.embedding:
                     c_vec = chunk.embedding
@@ -458,8 +516,12 @@ class HybridAuditRAGService:
                 lex_score = (lex_hits / len(q_tokens)) if q_tokens else 0.0
 
                 # Bonus léger sur les chunks granulaires (LINE_ITEM / OCR_PASSAGE) pour des citations précises
-                granularity_bonus = 0.03 if chunk.chunk_type in {"LINE_ITEM", "OCR_PASSAGE"} else 0.0
-                hybrid_score = round(min(1.0, 0.70 * cos_s + 0.30 * lex_score + granularity_bonus), 4)
+                granularity_bonus = (
+                    0.03 if chunk.chunk_type in {"LINE_ITEM", "OCR_PASSAGE"} else 0.0
+                )
+                hybrid_score = round(
+                    min(1.0, 0.70 * cos_s + 0.30 * lex_score + granularity_bonus), 4
+                )
 
                 cand_tuple = (hybrid_score, doc, payload, anom_codes, chunk)
                 if best_for_doc is None or hybrid_score > best_for_doc[0]:
@@ -474,7 +536,9 @@ class HybridAuditRAGService:
         citations: list[RAGCitation] = []
         context_blocks: list[str] = []
 
-        for s_idx, (h_score, doc, payload, anom_codes, chunk) in enumerate(top_selected, start=1):
+        for s_idx, (h_score, doc, payload, anom_codes, chunk) in enumerate(
+            top_selected, start=1
+        ):
             vendor_val = _val(payload, "vendor_name") or _val(payload, "account_holder")
             ttc_val = _val(payload, "amount_ttc")
             cur_val = _val(payload, "currency")
@@ -507,12 +571,16 @@ class HybridAuditRAGService:
         llm_answer: Optional[str] = None
         gen_mode = "deterministic-grounded"
         if citations:
-            llm_answer, gen_mode = self._generate_llm_answer(req.query, "\n\n".join(context_blocks))
+            llm_answer, gen_mode = self._generate_llm_answer(
+                req.query, "\n\n".join(context_blocks)
+            )
 
         final_answer = (
             llm_answer
             if llm_answer
-            else self._build_deterministic_answer(req.query, citations, len(filtered_docs))
+            else self._build_deterministic_answer(
+                req.query, citations, len(filtered_docs)
+            )
         )
 
         return RAGQueryResponse(
@@ -527,7 +595,11 @@ class HybridAuditRAGService:
 
     def reindex_all_documents(self) -> dict[str, Any]:
         """Ré-indexe tous les documents traités en base dans document_chunks."""
-        docs = list(self.db.scalars(select(Document).where(Document.status != DocStatus.PENDING)).all())
+        docs = list(
+            self.db.scalars(
+                select(Document).where(Document.status != DocStatus.PENDING)
+            ).all()
+        )
         indexed = 0
         model_used = "none"
         for doc in docs:
@@ -535,7 +607,9 @@ class HybridAuditRAGService:
                 continue
             ext = doc.extractions[0]
             payload = ext.validated_data or ext.extracted_data or {}
-            _, model_used = self.build_and_store_chunks(doc, ext.raw_ocr_text or "", payload)
+            _, model_used = self.build_and_store_chunks(
+                doc, ext.raw_ocr_text or "", payload
+            )
             indexed += 1
         self.db.commit()
         return {"indexed_documents": indexed, "embedding_model": model_used}

@@ -13,7 +13,9 @@ from ai_pipeline import DocumentClassifier
 from tests.helpers import build_valid_iban, render_pdf_lines
 
 
-def test_hybrid_classifier_ocr_noise_and_stratified_cv_persistence(tmp_path: Path) -> None:
+def test_hybrid_classifier_ocr_noise_and_stratified_cv_persistence(
+    tmp_path: Path,
+) -> None:
     clf = DocumentClassifier()
     clf.ensure_fitted()
 
@@ -106,7 +108,13 @@ def test_e2e_multipage_pdf_bundle_splitting_and_ingestion(
     resp = client.post(
         "/api/v1/documents/split-upload?auto_process=true&ocr=tesseract&llm=regex&vlm=false",
         headers=analyst_headers,
-        files={"file": ("liasse_fournisseur_complete.pdf", bundle_path.read_bytes(), "application/pdf")},
+        files={
+            "file": (
+                "liasse_fournisseur_complete.pdf",
+                bundle_path.read_bytes(),
+                "application/pdf",
+            )
+        },
     )
     assert resp.status_code == 201, resp.text
     body = resp.json()

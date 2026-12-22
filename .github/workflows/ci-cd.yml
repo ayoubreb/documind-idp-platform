@@ -1,0 +1,258 @@
+name: DocuMind AI — CI/CT/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: documind-production
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    name: 1. Code Quality (Ruff & Black)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install linters
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff black
+
+      - name: Run Ruff check
+        run: ruff check .
+
+      - name: Run Black format check
+        run: black --check .
+
+  tests:
+    name: 2. Unit & Integration Tests (Pytest + Coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install system OCR & OpenCV libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 tesseract-ocr tesseract-ocr-fra
+
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Execute Pytest with Coverage & JUnit XML
+        run: |
+          python -m pytest -v --cov=backend/app --cov=ai_pipeline --cov-report=xml --junitxml=pytest-report.xml
+
+      - name: Upload test & coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            coverage.xml
+            pytest-report.xml
+
+  sonarqube:
+    name: 3. SonarQube Quality Gate
+    needs: [quality, tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download test & coverage reports
+        uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+          path: .
+
+      - name: SonarQube Scan & Quality Gate
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  training:
+    name: 4. Continuous Training (MLflow & Stage 2 Calibration)
+    needs: sonarqube
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Train & validate models with MLflow
+        env:
+          MIN_F1_THRESHOLD: ${{ vars.MIN_F1_THRESHOLD || '0.85' }}
+        run: |
+          python -m ai_pipeline.train_mlflow
+
+      - name: Upload trained model registry
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-models
+          path: models_registry/
+
+      - name: Upload MLflow tracking reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-reports
+          path: |
+            mlflow.db
+            mlruns/
+            mlartifacts/
+          if-no-files-found: ignore
+
+  performance:
+    name: 5. Load Testing (JMeter 5.6.3) & Release Packaging
+    needs: training
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install production runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Download trained models into models_registry/
+        uses: actions/download-artifact@v4
+        with:
+          name: trained-models
+          path: models_registry/
+
+      - name: Set up Java 17 for Apache JMeter
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Apache JMeter 5.6.3
+        run: |
+          curl -fsSL https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz -o jmeter.tgz
+          tar -xzf jmeter.tgz
+
+      - name: Start FastAPI & run JMeter load test
+        env:
+          MAX_ERROR_RATE: ${{ vars.MAX_ERROR_RATE || '0.01' }}
+          MAX_P95_MS: ${{ vars.MAX_P95_MS || '500' }}
+        run: |
+          nohup python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 > api.log 2>&1 &
+          API_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health > /dev/null; then
+              echo "FastAPI ready on attempt $i"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              cat api.log
+              exit 1
+            fi
+            sleep 1
+          done
+          ./apache-jmeter-5.6.3/bin/jmeter -n -t performance/test.jmx -l results.jtl -e -o jmeter-report
+          python performance/check_results.py
+          kill "$API_PID" || true
+
+      - name: Upload JMeter performance reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-reports
+          path: |
+            results.jtl
+            jmeter-report/
+            api.log
+          if-no-files-found: ignore
+
+      - name: Assemble release bundle
+        run: |
+          mkdir -p release
+          cp -r backend ai_pipeline models_registry requirements.txt release/
+
+      - name: Upload application release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: application
+          path: release/
+
+  deploy:
+    name: 6. Continuous Deployment (Azure App Service) & Smoke Tests
+    needs: performance
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download application release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: release/
+
+      - name: Azure Login via OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: release
+
+      - name: Post-Deployment Smoke Tests (/health, /metrics, /predict/classify)
+        env:
+          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_WEBAPP_URL: ${{ vars.AZURE_WEBAPP_URL }}
+        run: |
+          APP_URL="${AZURE_WEBAPP_URL:-https://${AZURE_WEBAPP_NAME}.azurewebsites.net}"
+          APP_URL="${APP_URL%/}"
+          echo "Running smoke tests against $APP_URL"
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 10 "$APP_URL/health"
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 10 "$APP_URL/metrics" > /dev/null
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 10 \
+            -X POST "$APP_URL/api/v1/predict/classify" \
+            -H "Content-Type: application/json" \
+            -d '{"text": "FACTURE N° FAC-2026-0042 ICE 001234567890123 Total HT 10000 MAD TVA 20% 2000 MAD Total TTC 12000 MAD", "vendor_ice": "001234567890123"}'

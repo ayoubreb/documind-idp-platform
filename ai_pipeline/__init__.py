@@ -1,21 +1,21 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 if _BACKEND_DIR.exists() and str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
 from ai_pipeline.classifier import (  # noqa: E402
-    ClassifierTrainingReport,
     ClassificationResult,
+    ClassifierTrainingReport,
     DocumentClassifier,
     LLMZeroShotClassifier,
     get_default_classifier,
     set_default_classifier,
 )
 from ai_pipeline.embeddings import (  # noqa: E402
-    DeterministicTfidfSvdEmbedder,
     EMBEDDING_DIM,
+    DeterministicTfidfSvdEmbedder,
     EmbeddingProvider,
     GeminiEmbeddingProvider,
     OllamaEmbeddingProvider,
@@ -56,7 +56,6 @@ from ai_pipeline.preprocessing import (  # noqa: E402
     render_annotated_page_png_bytes,
     render_page_png_bytes,
 )
-
 from ai_pipeline.splitter import (  # noqa: E402
     SplitSegment,
     split_pdf_bundle,

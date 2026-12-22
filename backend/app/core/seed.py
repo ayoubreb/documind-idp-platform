@@ -5,8 +5,8 @@ from decimal import Decimal
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
-from app.core.database import Base, SessionLocal, engine
 from app.core.config import settings
+from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models.entities import PurchaseOrder, User, UserRole
 
@@ -42,14 +42,62 @@ DEFAULT_USERS = [
 ]
 
 DEFAULT_PURCHASE_ORDERS = [
-    ("PO-2026-0142", "ATLAS LOGISTIQUE SARL", "001548792000045", Decimal("14400.00"), "MAD"),
-    ("PO-2026-0143", "MAGHREB TECH SOLUTIONS SA", "002398114000089", Decimal("36000.00"), "MAD"),
-    ("PO-2026-0144", "CASABLANCA OFFICE SUPPLIES SARL", "001902345000012", Decimal("8400.00"), "MAD"),
-    ("PO-2026-0145", "SOPRA CONSEIL INDUSTRIE SAS", "41298765400021", Decimal("24000.00"), "EUR"),
-    ("PO-2026-0146", "ZENITH CLOUD INFRA SARL", "002871234000067", Decimal("60000.00"), "MAD"),
-    ("PO-2026-0147", "DELTA MAINTENANCE MAROC SARL", "001765432000033", Decimal("18000.00"), "MAD"),
-    ("PO-2026-0148", "EUROPA PACKAGING GROUP SAS", "52345678900018", Decimal("15600.00"), "EUR"),
-    ("PO-2026-0149", "HORIZON SECURITE PRIVEE SARL", "002114578000051", Decimal("28800.00"), "MAD"),
+    (
+        "PO-2026-0142",
+        "ATLAS LOGISTIQUE SARL",
+        "001548792000045",
+        Decimal("14400.00"),
+        "MAD",
+    ),
+    (
+        "PO-2026-0143",
+        "MAGHREB TECH SOLUTIONS SA",
+        "002398114000089",
+        Decimal("36000.00"),
+        "MAD",
+    ),
+    (
+        "PO-2026-0144",
+        "CASABLANCA OFFICE SUPPLIES SARL",
+        "001902345000012",
+        Decimal("8400.00"),
+        "MAD",
+    ),
+    (
+        "PO-2026-0145",
+        "SOPRA CONSEIL INDUSTRIE SAS",
+        "41298765400021",
+        Decimal("24000.00"),
+        "EUR",
+    ),
+    (
+        "PO-2026-0146",
+        "ZENITH CLOUD INFRA SARL",
+        "002871234000067",
+        Decimal("60000.00"),
+        "MAD",
+    ),
+    (
+        "PO-2026-0147",
+        "DELTA MAINTENANCE MAROC SARL",
+        "001765432000033",
+        Decimal("18000.00"),
+        "MAD",
+    ),
+    (
+        "PO-2026-0148",
+        "EUROPA PACKAGING GROUP SAS",
+        "52345678900018",
+        Decimal("15600.00"),
+        "EUR",
+    ),
+    (
+        "PO-2026-0149",
+        "HORIZON SECURITE PRIVEE SARL",
+        "002114578000051",
+        Decimal("28800.00"),
+        "MAD",
+    ),
 ]
 
 
@@ -69,7 +117,9 @@ def seed_database(db: Session) -> None:
             )
 
     for po_number, vendor_name, tax_id, amount_ttc, currency in DEFAULT_PURCHASE_ORDERS:
-        existing_po = db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == po_number))
+        existing_po = db.scalar(
+            select(PurchaseOrder).where(PurchaseOrder.po_number == po_number)
+        )
         if existing_po is None:
             db.add(
                 PurchaseOrder(
@@ -100,9 +150,16 @@ def _ensure_schema_columns() -> None:
         if "fraud_analysis" not in existing_cols:
             col_type = "JSONB" if engine.dialect.name == "postgresql" else "JSON"
             with engine.begin() as conn:
-                conn.execute(text(f"ALTER TABLE extractions ADD COLUMN fraud_analysis {col_type}"))
+                conn.execute(
+                    text(
+                        f"ALTER TABLE extractions ADD COLUMN fraud_analysis {col_type}"
+                    )
+                )
 
-    if engine.dialect.name == "postgresql" and "document_chunks" in inspector.get_table_names():
+    if (
+        engine.dialect.name == "postgresql"
+        and "document_chunks" in inspector.get_table_names()
+    ):
         with engine.begin() as conn:
             conn.execute(
                 text(

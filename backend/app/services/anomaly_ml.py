@@ -1,9 +1,9 @@
 """R6 & ML Anti-Fraude : IsolationForest historique + Modèle Hybride Multi-Features GBDT/IsoForest avec SHAP exact."""
 
 import csv
+import math
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import math
 from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID
@@ -70,7 +70,8 @@ class StatisticalAnomalyDetector:
         std = np.where(x_train.std(axis=0) < 1e-6, 1.0, x_train.std(axis=0))
         x_train_scaled = (x_train - mean) / std
         x_cand_scaled = (
-            np.array([[candidate_amount, candidate_monthly_freq]], dtype=np.float64) - mean
+            np.array([[candidate_amount, candidate_monthly_freq]], dtype=np.float64)
+            - mean
         ) / std
 
         model = IsolationForest(
@@ -137,7 +138,11 @@ class StatisticalAnomalyDetector:
             if vendor and _norm_str(_val(payload, "vendor_name")) == vendor:
                 vendor_amounts.append(pt)
 
-        selected = vendor_amounts if len(vendor_amounts) >= self.MIN_HISTORY_SAMPLES else global_amounts
+        selected = (
+            vendor_amounts
+            if len(vendor_amounts) >= self.MIN_HISTORY_SAMPLES
+            else global_amounts
+        )
         if len(selected) < self.MIN_HISTORY_SAMPLES:
             return None
 
@@ -169,12 +174,17 @@ FRAUD_FEATURE_SPECS: list[tuple[str, str]] = [
 _NUM_FEATURES = len(FRAUD_FEATURE_SPECS)
 _COALITION_COUNT = 1 << _NUM_FEATURES  # 2^8 = 256 coalitions exactes
 _COALITION_MASKS = np.array(
-    [[bool((mask >> j) & 1) for j in range(_NUM_FEATURES)] for mask in range(_COALITION_COUNT)],
+    [
+        [bool((mask >> j) & 1) for j in range(_NUM_FEATURES)]
+        for mask in range(_COALITION_COUNT)
+    ],
     dtype=bool,
 )
 _SHAP_WEIGHTS_BY_SIZE = np.array(
     [
-        math.factorial(s) * math.factorial(_NUM_FEATURES - s - 1) / math.factorial(_NUM_FEATURES)
+        math.factorial(s)
+        * math.factorial(_NUM_FEATURES - s - 1)
+        / math.factorial(_NUM_FEATURES)
         for s in range(_NUM_FEATURES)
     ],
     dtype=np.float64,
@@ -222,21 +232,40 @@ def _generate_calibration_dataset(
     timestamps: list[datetime] = []
 
     def _pick_month() -> int:
-        return int(rng.choice([1, 2, 3, 4, 5, 6], p=[0.165, 0.165, 0.165, 0.165, 0.17, 0.17]))
+        return int(
+            rng.choice([1, 2, 3, 4, 5, 6], p=[0.165, 0.165, 0.165, 0.165, 0.17, 0.17])
+        )
 
     # 1. Dossiers légitimes nominaux
     for _ in range(n_nom_legit):
         m = _pick_month()
-        drift = (m - 1) * 0.008  # Légère dérive temporelle sur ratios/incertitude au fil des 6 mois
+        drift = (
+            m - 1
+        ) * 0.008  # Légère dérive temporelle sur ratios/incertitude au fil des 6 mois
         ratio = float(np.clip(rng.normal(1.0 + drift, 0.07), 0.72, 1.18))
         overrun = float(rng.choice([0.0, 0.0, 0.0, 0.5, 1.5, 3.0]))
         velocity = float(rng.choice([0.0, 0.0, 1.0, 1.0, 2.0]))
         iban_nov = float(rng.choice([0.0, 0.0, 0.0, 0.35], p=[0.87, 0.05, 0.04, 0.04]))
-        term_risk = float(rng.choice([0.0, 0.0, 0.25, 0.45], p=[0.75, 0.11, 0.09, 0.05]))
-        round_shell = float(rng.choice([0.0, 0.0, 0.20, 0.40], p=[0.76, 0.12, 0.07, 0.05]))
+        term_risk = float(
+            rng.choice([0.0, 0.0, 0.25, 0.45], p=[0.75, 0.11, 0.09, 0.05])
+        )
+        round_shell = float(
+            rng.choice([0.0, 0.0, 0.20, 0.40], p=[0.76, 0.12, 0.07, 0.05])
+        )
         forensic = float(np.clip(rng.beta(1.3, 14.0) + drift * 0.4, 0.0, 0.38))
         uncert = float(np.clip(rng.beta(1.6, 12.0) + drift * 0.4, 0.01, 0.38))
-        rows.append([ratio, overrun, velocity, iban_nov, term_risk, round_shell, forensic, uncert])
+        rows.append(
+            [
+                ratio,
+                overrun,
+                velocity,
+                iban_nov,
+                term_risk,
+                round_shell,
+                forensic,
+                uncert,
+            ]
+        )
         labels.append(0)
         timestamps.append(_sample_timestamp(m))
 
@@ -382,7 +411,9 @@ class _HybridFraudEngine:
         if x_data is not None and y_data is not None:
             x_all = np.asarray(x_data, dtype=np.float64)
             y_all = np.asarray(y_data, dtype=np.int64)
-            ts_all = np.asarray(created_at, dtype=object) if created_at is not None else None
+            ts_all = (
+                np.asarray(created_at, dtype=object) if created_at is not None else None
+            )
         else:
             x_all, y_all, ts_all = _generate_calibration_dataset(seed=seed)
 
@@ -391,17 +422,27 @@ class _HybridFraudEngine:
 
         if ts_all is not None and len(ts_all) == len(y_all):
             # Split temporel strict : mois 1-4 train, mois 5 val (calibration seuil), mois 6 test intact
-            parsed_ts = [datetime.fromisoformat(str(t).replace("Z", "+00:00")) for t in ts_all]
+            parsed_ts = [
+                datetime.fromisoformat(str(t).replace("Z", "+00:00")) for t in ts_all
+            ]
             start_dt = min(parsed_ts)
-            month_idx = np.array([min(6, max(1, ((dt - start_dt).days // 30) + 1)) for dt in parsed_ts])
+            month_idx = np.array(
+                [min(6, max(1, ((dt - start_dt).days // 30) + 1)) for dt in parsed_ts]
+            )
             train_mask = month_idx <= 4
             val_mask = month_idx == 5
             test_mask = month_idx >= 6
-            if train_mask.sum() >= 20 and val_mask.sum() >= 10 and test_mask.sum() >= 10:
+            if (
+                train_mask.sum() >= 20
+                and val_mask.sum() >= 10
+                and test_mask.sum() >= 10
+            ):
                 x_train, y_train = x_all[train_mask], y_all[train_mask]
                 x_val, y_val = x_all[val_mask], y_all[val_mask]
                 x_test, y_test = x_all[test_mask], y_all[test_mask]
-                split_policy = "temporal (months 1-4 train / month 5 val / month 6 test)"
+                split_policy = (
+                    "temporal (months 1-4 train / month 5 val / month 6 test)"
+                )
             else:
                 x_tr_v, x_test, y_tr_v, y_test = train_test_split(
                     x_all, y_all, test_size=0.20, stratify=y_all, random_state=seed
@@ -450,7 +491,9 @@ class _HybridFraudEngine:
         best_th = 0.50
         best_val_f1 = -1.0
         for th in np.linspace(0.25, 0.70, 19):
-            f1_cand = float(f1_score(y_val, (val_probs >= th).astype(np.int64), zero_division=0))
+            f1_cand = float(
+                f1_score(y_val, (val_probs >= th).astype(np.int64), zero_division=0)
+            )
             if f1_cand > best_val_f1:
                 best_val_f1 = f1_cand
                 best_th = float(th)
@@ -471,11 +514,17 @@ class _HybridFraudEngine:
             "pr_auc": round(float(average_precision_score(y_test, test_probs)), 4),
             "f1_score": round(float(f1_score(y_test, test_preds, zero_division=0)), 4),
             "brier_score": round(float(brier_score_loss(y_test, test_probs)), 4),
-            "recall_at_fpr_5pct": compute_recall_at_fpr(y_test, test_probs, max_fpr=0.05),
-            "val_recall_at_fpr_5pct": compute_recall_at_fpr(y_val, val_probs, max_fpr=0.05),
+            "recall_at_fpr_5pct": compute_recall_at_fpr(
+                y_test, test_probs, max_fpr=0.05
+            ),
+            "val_recall_at_fpr_5pct": compute_recall_at_fpr(
+                y_val, val_probs, max_fpr=0.05
+            ),
         }
         self.temporal_metrics = dict(self.validation_metrics)
-        self.cv_metrics = self._evaluate_stratified_cv(x_all, y_all, n_splits=5, seed=seed)
+        self.cv_metrics = self._evaluate_stratified_cv(
+            x_all, y_all, n_splits=5, seed=seed
+        )
 
     @staticmethod
     def _evaluate_stratified_cv(
@@ -503,7 +552,9 @@ class _HybridFraudEngine:
             )
             gb.fit(x_tr_s, y_tr)
 
-            iso = IsolationForest(n_estimators=100, contamination=0.06, random_state=seed)
+            iso = IsolationForest(
+                n_estimators=100, contamination=0.06, random_state=seed
+            )
             iso.fit(x_tr_s[y_tr == 0])
 
             gb_p = gb.predict_proba(x_va_s)[:, 1]
@@ -535,11 +586,15 @@ class _HybridFraudEngine:
         x_scaled = self.scaler.transform(x_raw)
         return self._predict_scaled_batch(x_scaled)
 
-    def explain_exact_shap(self, x_instance: np.ndarray) -> tuple[float, float, np.ndarray]:
+    def explain_exact_shap(
+        self, x_instance: np.ndarray
+    ) -> tuple[float, float, np.ndarray]:
         """Calcule analytiquement les valeurs de Shapley exactes sur les 2^8 = 256 coalitions en une passe vectorisée."""
         x_bg = self.background_reference
         # Matrice (256, 8) où la ligne m remplace les features hors-coalition par la référence légitime x_bg
-        coalition_matrix = np.where(_COALITION_MASKS, x_instance[None, :], x_bg[None, :])
+        coalition_matrix = np.where(
+            _COALITION_MASKS, x_instance[None, :], x_bg[None, :]
+        )
         coalition_preds = self.predict_batch(coalition_matrix)
 
         base_value = float(coalition_preds[0])
@@ -600,12 +655,16 @@ class FraudMLDetector:
         ttc_f = float(ttc) if (ttc is not None and ttc > Decimal("0")) else 0.0
 
         # 1 & 2. Ratio montant vs référence PO/historique & dépassement PO (%)
-        po_ref = _norm_str(_val(extracted_data, "po_reference") or _val(extracted_data, "po_number"))
+        po_ref = _norm_str(
+            _val(extracted_data, "po_reference") or _val(extracted_data, "po_number")
+        )
         ref_amount: Optional[float] = vendor_median_ttc
         single_overrun_pct = 0.0
 
         if po_ref and self.db is not None:
-            po = self.db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == po_ref))
+            po = self.db.scalar(
+                select(PurchaseOrder).where(PurchaseOrder.po_number == po_ref)
+            )
             if po is not None and Decimal(str(po.expected_amount_ttc)) > Decimal("0"):
                 exp_f = float(po.expected_amount_ttc)
                 ref_amount = exp_f
@@ -615,9 +674,15 @@ class FraudMLDetector:
             # Absence de référence PO sur une facture : signal de contournement d'engagement modéré
             single_overrun_pct = 12.0
 
-        amount_ratio = (ttc_f / ref_amount) if (ref_amount and ref_amount > 0 and ttc_f > 0) else 1.0
+        amount_ratio = (
+            (ttc_f / ref_amount)
+            if (ref_amount and ref_amount > 0 and ttc_f > 0)
+            else 1.0
+        )
         amount_ratio = float(np.clip(amount_ratio, 0.2, 6.0))
-        po_overrun = float(np.clip(max(single_overrun_pct, po_cumulative_overrun_pct), 0.0, 120.0))
+        po_overrun = float(
+            np.clip(max(single_overrun_pct, po_cumulative_overrun_pct), 0.0, 120.0)
+        )
 
         # 3. Vélocité facturation 7 jours
         velocity = float(min(10, max(0, invoice_count_last_7d)))
@@ -662,7 +727,10 @@ class FraudMLDetector:
         base_uncert = 1.0 - min(max(0.0, s_ocr), max(0.0, s_llm))
         tax_missing_penalty = (
             0.28
-            if (dtype in {"FACTURE", "ATTESTATION"} and not _val(extracted_data, "vendor_tax_id"))
+            if (
+                dtype in {"FACTURE", "ATTESTATION"}
+                and not _val(extracted_data, "vendor_tax_id")
+            )
             else 0.0
         )
         uncertainty = float(np.clip(base_uncert + tax_missing_penalty, 0.0, 1.0))
@@ -748,10 +816,18 @@ class FraudMLDetector:
         finding: Optional[ComplianceFinding] = None
         if risk_score >= self.ALERT_MEDIUM_THRESHOLD:
             top_drivers = [
-                f"{c['label']} (+{c['shap_value']:.2f})" for c in contributions if c["shap_value"] > 0.02
+                f"{c['label']} (+{c['shap_value']:.2f})"
+                for c in contributions
+                if c["shap_value"] > 0.02
             ][:2]
-            drivers_txt = ", ".join(top_drivers) if top_drivers else "profil multivarié atypique"
-            sev = Severity.CRITICAL if risk_score >= self.ALERT_CRITICAL_THRESHOLD else Severity.MEDIUM
+            drivers_txt = (
+                ", ".join(top_drivers) if top_drivers else "profil multivarié atypique"
+            )
+            sev = (
+                Severity.CRITICAL
+                if risk_score >= self.ALERT_CRITICAL_THRESHOLD
+                else Severity.MEDIUM
+            )
             finding = ComplianceFinding(
                 rule_code="ML_FRAUD_RISK_HIGH",
                 severity=sev,

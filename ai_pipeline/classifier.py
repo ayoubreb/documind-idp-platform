@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import csv
-from dataclasses import dataclass, field, fields
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import pickle
 import re
 import tempfile
-from typing import Any, Optional, Sequence
 import warnings
+from collections import Counter
+from dataclasses import dataclass, field, fields
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional, Sequence
 
 import numpy as np
 from sklearn.calibration import CalibratedClassifierCV
@@ -142,12 +142,18 @@ BOOTSTRAP_CORPUS: list[tuple[str, str]] = [
         "Coordonnées de virement bancaire Relevé d'identité bancaire Banque Agence IBAN Code BIC Clé RIB",
         "RIB",
     ),
-    ("RIB Bancaire Entreprise Titulaire Domiciliation Code établissement Numéro de compte IBAN SWIFT", "RIB"),
+    (
+        "RIB Bancaire Entreprise Titulaire Domiciliation Code établissement Numéro de compte IBAN SWIFT",
+        "RIB",
+    ),
     (
         "Relevé Identité Bancaire BMCE Bank of Africa CIH Bank IBAN MA64 BIC Titulaire Clé RIB 24 chiffres",
         "RIB",
     ),
-    ("BANK ACCOUNT DETAILS IBAN BIC SWIFT Account Holder Bank Name Branch Domiciliation Currency", "RIB"),
+    (
+        "BANK ACCOUNT DETAILS IBAN BIC SWIFT Account Holder Bank Name Branch Domiciliation Currency",
+        "RIB",
+    ),
     (
         "Fiche d'identité bancaire RIB officiel 24 chiffres Code banque Code ville Numéro de compte Clé RIB IBAN",
         "RIB",
@@ -392,12 +398,18 @@ class DocumentClassifier:
         self.c_value = effective_c
 
         cleaned_pairs = [
-            (clean_ocr_text(t), lbl, float(sample_weights[i]) if sample_weights is not None else 1.0)
+            (
+                clean_ocr_text(t),
+                lbl,
+                float(sample_weights[i]) if sample_weights is not None else 1.0,
+            )
             for i, (t, lbl) in enumerate(zip(texts, labels))
             if lbl != "AUTRE"
         ]
         if not cleaned_pairs:
-            cleaned_pairs = [(clean_ocr_text(t), lbl, 1.0) for t, lbl in BOOTSTRAP_CORPUS]
+            cleaned_pairs = [
+                (clean_ocr_text(t), lbl, 1.0) for t, lbl in BOOTSTRAP_CORPUS
+            ]
 
         cleaned = [p[0] for p in cleaned_pairs]
         target_labels = [p[1] for p in cleaned_pairs]
@@ -456,19 +468,32 @@ class DocumentClassifier:
             return self.rejection_threshold, 0.0, None
 
         max_confs = np.max(cal_probs, axis=1)
-        raw_top_classes = [str(cal_classes[idx]) for idx in np.argmax(cal_probs, axis=1)]
+        raw_top_classes = [
+            str(cal_classes[idx]) for idx in np.argmax(cal_probs, axis=1)
+        ]
         eval_labels = sorted(set(cal_true_labels) | set(cal_classes))
         candidates = [round(x, 2) for x in np.linspace(0.35, 0.90, 23)]
 
         best_eligible: Optional[tuple[float, float, float]] = None  # (f1, -fpr, th)
-        best_fallback: tuple[float, float, float] = (-1.0, -1.0, self.rejection_threshold)
+        best_fallback: tuple[float, float, float] = (
+            -1.0,
+            -1.0,
+            self.rejection_threshold,
+        )
 
         for th in candidates:
             preds = [
-                "AUTRE" if float(conf) < th else top_cls for conf, top_cls in zip(max_confs, raw_top_classes)
+                "AUTRE" if float(conf) < th else top_cls
+                for conf, top_cls in zip(max_confs, raw_top_classes)
             ]
             f1m = float(
-                f1_score(cal_true_labels, preds, labels=eval_labels, average="macro", zero_division=0)
+                f1_score(
+                    cal_true_labels,
+                    preds,
+                    labels=eval_labels,
+                    average="macro",
+                    zero_division=0,
+                )
             )
             fpr = compute_autre_fpr(cal_true_labels, preds)
             fpr_val = fpr if fpr is not None else 0.0
@@ -482,7 +507,8 @@ class DocumentClassifier:
         chosen = best_eligible if best_eligible is not None else best_fallback
         best_th = round(float(chosen[2]), 2)
         final_preds = [
-            "AUTRE" if float(conf) < best_th else top_cls for conf, top_cls in zip(max_confs, raw_top_classes)
+            "AUTRE" if float(conf) < best_th else top_cls
+            for conf, top_cls in zip(max_confs, raw_top_classes)
         ]
         self.rejection_threshold = best_th
         return (
@@ -507,7 +533,9 @@ class DocumentClassifier:
         if groups is not None and len(set(groups)) >= 2:
             g_arr = np.array(groups, dtype=object)
             n_splits = min(5, len(set(groups)))
-            splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
+            splitter = StratifiedGroupKFold(
+                n_splits=n_splits, shuffle=True, random_state=42
+            )
             split_iter = list(splitter.split(x_arr, y_arr, g_arr))
         else:
             counts = Counter(labels)
@@ -556,12 +584,25 @@ class DocumentClassifier:
         top_idx = np.argmax(oof_probs, axis=1)
         use_rejection = "AUTRE" in labels
         oof_preds = [
-            "AUTRE" if (use_rejection and float(p) < self.rejection_threshold) else target_classes[idx]
+            (
+                "AUTRE"
+                if (use_rejection and float(p) < self.rejection_threshold)
+                else target_classes[idx]
+            )
             for p, idx in zip(max_p, top_idx)
         ]
         eval_labels = sorted(set(labels))
         f1m = round(
-            float(f1_score(labels, oof_preds, labels=eval_labels, average="macro", zero_division=0)), 4
+            float(
+                f1_score(
+                    labels,
+                    oof_preds,
+                    labels=eval_labels,
+                    average="macro",
+                    zero_division=0,
+                )
+            ),
+            4,
         )
         acc = round(float(accuracy_score(labels, oof_preds)), 4)
         brier = compute_multiclass_brier_score(labels, oof_probs, target_classes)
@@ -649,7 +690,9 @@ class DocumentClassifier:
                 )
                 cal_split_used = "val"
             brier = compute_multiclass_brier_score(val_labels, val_probs, val_classes)
-        elif best_oof_probs.size > 0 and (calibrate_threshold_with_autre or "AUTRE" in labels):
+        elif best_oof_probs.size > 0 and (
+            calibrate_threshold_with_autre or "AUTRE" in labels
+        ):
             _, _, autre_fpr = self.calibrate_rejection_threshold(
                 cal_probs=best_oof_probs,
                 cal_classes=target_classes,
@@ -662,12 +705,25 @@ class DocumentClassifier:
             oof_idx = np.argmax(best_oof_probs, axis=1)
             use_rejection = calibrate_threshold_with_autre or ("AUTRE" in labels)
             oof_preds = [
-                "AUTRE" if (use_rejection and float(p) < self.rejection_threshold) else target_classes[idx]
+                (
+                    "AUTRE"
+                    if (use_rejection and float(p) < self.rejection_threshold)
+                    else target_classes[idx]
+                )
                 for p, idx in zip(oof_max, oof_idx)
             ]
             eval_labels = sorted(set(labels) | set(target_classes))
             cv_f1 = round(
-                float(f1_score(labels, oof_preds, labels=eval_labels, average="macro", zero_division=0)), 4
+                float(
+                    f1_score(
+                        labels,
+                        oof_preds,
+                        labels=eval_labels,
+                        average="macro",
+                        zero_division=0,
+                    )
+                ),
+                4,
             )
             cv_acc = round(float(accuracy_score(labels, oof_preds)), 4)
             if autre_fpr is None:
@@ -715,14 +771,31 @@ class DocumentClassifier:
         classes = [str(c) for c in self.pipeline.classes_]
         preds = [self.predict(t).doc_type for t in cleaned]
 
-        eval_labels = [lbl for lbl in ALL_EVAL_CLASSES if lbl in set(test_labels) or lbl in set(preds)]
+        eval_labels = [
+            lbl
+            for lbl in ALL_EVAL_CLASSES
+            if lbl in set(test_labels) or lbl in set(preds)
+        ]
         f1m = round(
-            float(f1_score(test_labels, preds, labels=eval_labels, average="macro", zero_division=0)), 4
+            float(
+                f1_score(
+                    test_labels,
+                    preds,
+                    labels=eval_labels,
+                    average="macro",
+                    zero_division=0,
+                )
+            ),
+            4,
         )
         acc = round(float(accuracy_score(test_labels, preds)), 4)
         brier = compute_multiclass_brier_score(test_labels, raw_probs, classes)
         autre_fpr = compute_autre_fpr(test_labels, preds)
-        cm = confusion_matrix(test_labels, preds, labels=eval_labels).astype(int).tolist()
+        cm = (
+            confusion_matrix(test_labels, preds, labels=eval_labels)
+            .astype(int)
+            .tolist()
+        )
 
         if self.last_report is not None:
             self.last_report.test_f1_macro = f1m
@@ -844,7 +917,9 @@ def export_oof_predictions(
     with target.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=fieldnames)
         writer.writeheader()
-        for idx, (doc_id, t_lbl, p_lbl) in enumerate(zip(doc_ids, true_labels, pred_labels)):
+        for idx, (doc_id, t_lbl, p_lbl) in enumerate(
+            zip(doc_ids, true_labels, pred_labels)
+        ):
             row_p = probs[idx]
             row: dict[str, Any] = {
                 "doc_id": doc_id,
@@ -880,7 +955,9 @@ def train_from_manifest(
             cand = parent / p
             if cand.exists():
                 return _validate_safe_path(cand).read_text(encoding="utf-8")
-        raise FileNotFoundError(f"Texte OCR introuvable pour '{rel_or_abs}' depuis '{m_path}'")
+        raise FileNotFoundError(
+            f"Texte OCR introuvable pour '{rel_or_abs}' depuis '{m_path}'"
+        )
 
     train_rows: list[dict[str, str]] = []
     val_rows: list[dict[str, str]] = []
@@ -987,7 +1064,9 @@ class LLMZeroShotClassifier:
 _DEFAULT_CLASSIFIER: Optional[DocumentClassifier] = None
 
 
-def get_default_classifier(model_registry_dir: Optional[str | Path] = None) -> DocumentClassifier:
+def get_default_classifier(
+    model_registry_dir: Optional[str | Path] = None,
+) -> DocumentClassifier:
     global _DEFAULT_CLASSIFIER
     if _DEFAULT_CLASSIFIER is None:
         clf = DocumentClassifier()

@@ -110,8 +110,12 @@ class AuditAction(str, enum.Enum):
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    email: Mapped[str] = mapped_column(
+        String(255), unique=True, nullable=False, index=True
+    )
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     role: Mapped[UserRole] = mapped_column(
@@ -119,7 +123,9 @@ class User(Base):
         nullable=False,
         default=UserRole.ANALYST,
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
     documents: Mapped[list["Document"]] = relationship(back_populates="uploader")
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="user")
@@ -127,10 +133,18 @@ class User(Base):
 
 class PurchaseOrder(Base):
     __tablename__ = "purchase_orders"
-    __table_args__ = (CheckConstraint("expected_amount_ttc >= 0", name="ck_po_expected_amount_positive"),)
+    __table_args__ = (
+        CheckConstraint(
+            "expected_amount_ttc >= 0", name="ck_po_expected_amount_positive"
+        ),
+    )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    po_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    po_number: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False, index=True
+    )
     vendor_name: Mapped[str] = mapped_column(String(255), nullable=False)
     vendor_tax_id: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     expected_amount_ttc: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -158,15 +172,23 @@ class Document(Base):
         Index("idx_documents_status_type", "status", "doc_type"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    uploaded_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    uploaded_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
     matched_po_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("purchase_orders.id"), nullable=True
     )
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     file_path: Mapped[str] = mapped_column(Text, nullable=False)
-    file_hash_sha256: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
-    doc_type: Mapped[Optional[DocType]] = mapped_column(Enum(DocType, name="doc_type_enum"), nullable=True)
+    file_hash_sha256: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False
+    )
+    doc_type: Mapped[Optional[DocType]] = mapped_column(
+        Enum(DocType, name="doc_type_enum"), nullable=True
+    )
     classif_confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     global_confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     status: Mapped[DocStatus] = mapped_column(
@@ -175,10 +197,14 @@ class Document(Base):
         default=DocStatus.PENDING,
     )
     processing_time_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
     uploader: Mapped["User"] = relationship(back_populates="documents")
-    matched_po: Mapped[Optional["PurchaseOrder"]] = relationship(back_populates="documents")
+    matched_po: Mapped[Optional["PurchaseOrder"]] = relationship(
+        back_populates="documents"
+    )
     extractions: Mapped[list["Extraction"]] = relationship(
         back_populates="document",
         cascade="all, delete-orphan",
@@ -203,7 +229,9 @@ class Document(Base):
 class Extraction(Base):
     __tablename__ = "extractions"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     document_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("documents.id", ondelete="CASCADE"),
@@ -213,10 +241,16 @@ class Extraction(Base):
     raw_ocr_text: Mapped[str] = mapped_column(Text, nullable=False)
     ocr_engine: Mapped[str] = mapped_column(String(32), nullable=False)
     extracted_data: Mapped[dict[str, Any]] = mapped_column(JSONBType, nullable=False)
-    validated_data: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONBType, nullable=True)
-    fraud_analysis: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONBType, nullable=True)
+    validated_data: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSONBType, nullable=True
+    )
+    fraud_analysis: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSONBType, nullable=True
+    )
     model_version: Mapped[str] = mapped_column(String(64), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
     document: Mapped["Document"] = relationship(back_populates="extractions")
 
@@ -225,17 +259,23 @@ class Anomaly(Base):
     __tablename__ = "anomalies"
     __table_args__ = (Index("idx_anomalies_doc_sev", "document_id", "severity"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     document_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("documents.id", ondelete="CASCADE"),
         nullable=False,
     )
     rule_code: Mapped[str] = mapped_column(String(48), nullable=False)
-    severity: Mapped[Severity] = mapped_column(Enum(Severity, name="severity_enum"), nullable=False)
+    severity: Mapped[Severity] = mapped_column(
+        Enum(Severity, name="severity_enum"), nullable=False
+    )
     description: Mapped[str] = mapped_column(Text, nullable=False)
     resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
     document: Mapped["Document"] = relationship(back_populates="anomalies")
 
@@ -244,17 +284,27 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
     __table_args__ = (Index("idx_audit_doc_time", "document_id", "timestamp"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     document_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("documents.id", ondelete="RESTRICT"),
         nullable=False,
     )
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    action: Mapped[AuditAction] = mapped_column(Enum(AuditAction, name="audit_action_enum"), nullable=False)
-    before_state: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONBType, nullable=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    action: Mapped[AuditAction] = mapped_column(
+        Enum(AuditAction, name="audit_action_enum"), nullable=False
+    )
+    before_state: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSONBType, nullable=True
+    )
     after_state: Mapped[dict[str, Any]] = mapped_column(JSONBType, nullable=False)
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
     document: Mapped["Document"] = relationship(back_populates="audit_logs")
     user: Mapped["User"] = relationship(back_populates="audit_logs")
@@ -266,7 +316,9 @@ class DocumentChunk(Base):
     __tablename__ = "document_chunks"
     __table_args__ = (Index("idx_doc_chunks_doc_type", "document_id", "chunk_type"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     document_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("documents.id", ondelete="CASCADE"),
@@ -274,10 +326,14 @@ class DocumentChunk(Base):
         index=True,
     )
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    chunk_type: Mapped[str] = mapped_column(String(32), nullable=False, default="DOCUMENT_SUMMARY")
+    chunk_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="DOCUMENT_SUMMARY"
+    )
     content: Mapped[str] = mapped_column(Text, nullable=False)
     embedding_model: Mapped[str] = mapped_column(String(64), nullable=False)
     embedding: Mapped[list[float]] = mapped_column(Vector256Type, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
     document: Mapped["Document"] = relationship(back_populates="chunks")

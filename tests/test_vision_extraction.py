@@ -1,15 +1,15 @@
 """Tests unitaires et E2E du Chantier Vision & Extraction (VLM multimodal, line_items, bbox & aperçu annoté)."""
 
-from decimal import Decimal
 import json
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
 import cv2
-from fastapi.testclient import TestClient
 import numpy as np
-from pydantic import ValidationError
 import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from ai_pipeline import (
     GeminiLLMProvider,
@@ -46,7 +46,9 @@ def _make_tabular_invoice_pdf(target: Path, inv_num: str = "FAC-VLM-2026-01") ->
         "Net à payer TTC : 14400.00 MAD",
         f"IBAN : {iban}",
     ]
-    render_pdf_lines(target, "FACTURE COMMERCIALE", "Test Chantier Vision & Extraction", lines)
+    render_pdf_lines(
+        target, "FACTURE COMMERCIALE", "Test Chantier Vision & Extraction", lines
+    )
     return target.read_bytes()
 
 
@@ -65,7 +67,12 @@ def test_schema_bbox_and_line_items_validation() -> None:
 
     with pytest.raises(ValidationError):
         ExtractedField[str].model_validate(
-            {"value": "FAC-01", "confidence": 0.9, "source_quote": "x", "bbox": [0.1, 0.2]}
+            {
+                "value": "FAC-01",
+                "confidence": 0.9,
+                "source_quote": "x",
+                "bbox": [0.1, 0.2],
+            }
         )
 
     item = LineItemSchema.model_validate(
@@ -151,14 +158,22 @@ def test_vlm_multimodal_payload_gemini_and_ollama_fallback() -> None:
         return _DummyResp(
             {
                 "candidates": [
-                    {"content": {"parts": [{"text": '{"doc_type": "FACTURE", "confidence": 0.97}'}]}}
+                    {
+                        "content": {
+                            "parts": [
+                                {"text": '{"doc_type": "FACTURE", "confidence": 0.97}'}
+                            ]
+                        }
+                    }
                 ]
             }
         )
 
     with patch("httpx.Client.post", new=_mock_gemini_post):
         gem = GeminiLLMProvider(api_key="test-key", model="gemini-2.5-flash")
-        res = gem.generate_structured("sys", "usr", {"type": "object"}, images_png=[fake_png])
+        res = gem.generate_structured(
+            "sys", "usr", {"type": "object"}, images_png=[fake_png]
+        )
         assert res == expected_obj
         assert gem.model_version == "gemini-vlm:gemini-2.5-flash"
         parts = captured_gemini["payload"]["contents"][0]["parts"]
@@ -176,7 +191,9 @@ def test_vlm_multimodal_payload_gemini_and_ollama_fallback() -> None:
     json_str = json.dumps(expected_obj)
     with patch("httpx.Client.post", new=_mock_ollama_post):
         oll = OllamaLLMProvider(model="qwen2.5:7b", vlm_model="qwen2.5vl:7b")
-        res_oll = oll.generate_structured("sys", "usr", {"type": "object"}, images_png=[fake_png])
+        res_oll = oll.generate_structured(
+            "sys", "usr", {"type": "object"}, images_png=[fake_png]
+        )
         assert res_oll == expected_obj
         assert len(calls) == 2
         assert calls[0]["model"] == "qwen2.5vl:7b"
@@ -188,10 +205,22 @@ def test_vlm_multimodal_payload_gemini_and_ollama_fallback() -> None:
 def test_compliance_r1b_line_items_mismatch() -> None:
     engine = ComplianceEngine(db=None)
     base_data = {
-        "amount_ht": {"value": "12000.00", "confidence": 0.95, "source_quote": "12000.00"},
+        "amount_ht": {
+            "value": "12000.00",
+            "confidence": 0.95,
+            "source_quote": "12000.00",
+        },
         "tva_rate": {"value": "20.00", "confidence": 0.95, "source_quote": "20%"},
-        "amount_tva": {"value": "2400.00", "confidence": 0.95, "source_quote": "2400.00"},
-        "amount_ttc": {"value": "14400.00", "confidence": 0.95, "source_quote": "14400.00"},
+        "amount_tva": {
+            "value": "2400.00",
+            "confidence": 0.95,
+            "source_quote": "2400.00",
+        },
+        "amount_ttc": {
+            "value": "14400.00",
+            "confidence": 0.95,
+            "source_quote": "14400.00",
+        },
         "line_items": [
             {
                 "description": "Lot A",

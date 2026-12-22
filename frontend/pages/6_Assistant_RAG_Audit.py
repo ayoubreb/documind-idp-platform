@@ -4,10 +4,11 @@ from typing import Any, Optional
 
 import httpx
 import streamlit as st
-
 from api_client import require_authenticated_client
 
-st.set_page_config(page_title="Assistant RAG Auditeur — DocuMind AI", page_icon="💬", layout="wide")
+st.set_page_config(
+    page_title="Assistant RAG Auditeur — DocuMind AI", page_icon="💬", layout="wide"
+)
 client = require_authenticated_client()
 role = st.session_state.get("user_role", "AUDITOR")
 
@@ -21,7 +22,8 @@ if "rag_chat_history" not in st.session_state:
     st.session_state["rag_chat_history"] = []
 
 with st.expander(
-    "🎛️ Filtres Structurés PostgreSQL (pré-filtrage exact combiné à la recherche vectorielle)", expanded=True
+    "🎛️ Filtres Structurés PostgreSQL (pré-filtrage exact combiné à la recherche vectorielle)",
+    expanded=True,
 ):
     f1, f2, f3, f4 = st.columns(4)
     with f1:
@@ -64,15 +66,23 @@ with st.expander(
             ],
         )
     with f6:
-        min_ttc_f = st.number_input("Montant TTC min", min_value=0.0, value=0.0, step=500.0)
+        min_ttc_f = st.number_input(
+            "Montant TTC min", min_value=0.0, value=0.0, step=500.0
+        )
     with f7:
-        max_ttc_f = st.number_input("Montant TTC max (0 = illimité)", min_value=0.0, value=0.0, step=1000.0)
+        max_ttc_f = st.number_input(
+            "Montant TTC max (0 = illimité)", min_value=0.0, value=0.0, step=1000.0
+        )
     with f8:
-        top_k_f = int(st.slider("Sources citées (Top-K)", min_value=1, max_value=10, value=5))
+        top_k_f = int(
+            st.slider("Sources citées (Top-K)", min_value=1, max_value=10, value=5)
+        )
 
     b_col1, b_col2 = st.columns([1, 1])
     with b_col1:
-        if st.button("🗑️ Effacer l'historique de conversation", use_container_width=True):
+        if st.button(
+            "🗑️ Effacer l'historique de conversation", use_container_width=True
+        ):
             st.session_state["rag_chat_history"] = []
             st.rerun()
     with b_col2:
@@ -92,20 +102,20 @@ st.markdown("**💡 Questions d'audit rapides :**")
 q_col1, q_col2, q_col3 = st.columns(3)
 preset_prompt: Optional[str] = None
 with q_col1:
-    if st.button("🚨 Dossiers avec anomalies ou écarts TVA/PO", use_container_width=True):
-        preset_prompt = (
-            "Quels documents présentent des anomalies de TVA, de doublon ou d'écart avec le bon de commande ?"
-        )
+    if st.button(
+        "🚨 Dossiers avec anomalies ou écarts TVA/PO", use_container_width=True
+    ):
+        preset_prompt = "Quels documents présentent des anomalies de TVA, de doublon ou d'écart avec le bon de commande ?"
 with q_col2:
-    if st.button("🚚 Prestations logistiques & transport routier", use_container_width=True):
-        preset_prompt = (
-            "Recherche les factures et lignes d'articles concernant le transport routier et la logistique."
-        )
+    if st.button(
+        "🚚 Prestations logistiques & transport routier", use_container_width=True
+    ):
+        preset_prompt = "Recherche les factures et lignes d'articles concernant le transport routier et la logistique."
 with q_col3:
-    if st.button("🏦 Vérification des RIB, IBAN et attestations", use_container_width=True):
-        preset_prompt = (
-            "Synthétise les coordonnées bancaires IBAN et la validité des attestations fiscales en base."
-        )
+    if st.button(
+        "🏦 Vérification des RIB, IBAN et attestations", use_container_width=True
+    ):
+        preset_prompt = "Synthétise les coordonnées bancaires IBAN et la validité des attestations fiscales en base."
 
 user_question = st.chat_input(
     "Posez votre question d'audit (ex: Quelles factures d'ATLAS dépassent 10 000 MAD ?)"
@@ -113,9 +123,13 @@ user_question = st.chat_input(
 active_query = preset_prompt or user_question
 
 if active_query:
-    st.session_state["rag_chat_history"].append({"role": "user", "content": active_query})
+    st.session_state["rag_chat_history"].append(
+        {"role": "user", "content": active_query}
+    )
     has_anom_bool: Optional[bool] = (
-        True if anom_f == "Avec anomalies ouvertes" else (False if anom_f == "Sans anomalie" else None)
+        True
+        if anom_f == "Avec anomalies ouvertes"
+        else (False if anom_f == "Sans anomalie" else None)
     )
     try:
         with st.spinner("Recherche hybride SQL + Embeddings vectoriels..."):
@@ -142,7 +156,9 @@ if active_query:
                 "meta": {
                     "embedding_model": rag_resp.get("embedding_model"),
                     "generation_mode": rag_resp.get("generation_mode"),
-                    "matched_documents_count": rag_resp.get("matched_documents_count", 0),
+                    "matched_documents_count": rag_resp.get(
+                        "matched_documents_count", 0
+                    ),
                 },
                 "citations": rag_resp.get("citations", []),
             }
@@ -160,7 +176,9 @@ for msg_idx, entry in enumerate(st.session_state["rag_chat_history"]):
 
         citations: list[dict[str, Any]] = entry.get("citations") or []
         if citations:
-            with st.expander(f"📎 Sources & Citations Vérifiées ({len(citations)})", expanded=True):
+            with st.expander(
+                f"📎 Sources & Citations Vérifiées ({len(citations)})", expanded=True
+            ):
                 for cit in citations:
                     c_left, c_right = st.columns([3.4, 1])
                     with c_left:
@@ -188,5 +206,7 @@ for msg_idx, entry in enumerate(st.session_state["rag_chat_history"]):
                             key=f"rag_jump_{msg_idx}_{cit['source_index']}_{cit['document_id']}",
                             use_container_width=True,
                         ):
-                            st.session_state["selected_doc_id"] = str(cit["document_id"])
+                            st.session_state["selected_doc_id"] = str(
+                                cit["document_id"]
+                            )
                             st.switch_page("pages/2_Validation_HITL.py")

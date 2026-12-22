@@ -65,7 +65,9 @@ def _compute_ela_map_and_score(
             interpolation=cv2.INTER_AREA,
         )
 
-    ok, enc = cv2.imencode(".jpg", work_img, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality])
+    ok, enc = cv2.imencode(
+        ".jpg", work_img, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality]
+    )
     if not ok:
         return np.zeros((h, w), dtype=np.uint8), 0.0, []
 
@@ -157,7 +159,9 @@ def _compute_ela_map_and_score(
     return amplified, round(float(ela_score), 4), suspicious_boxes[:6]
 
 
-def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], list[list[float]]]:
+def _analyze_pdf_structure(
+    file_path: Path,
+) -> tuple[float, float, list[str], list[list[float]]]:
     """Inspecte les métadonnées PDF, les calques d'images superposés et la cohérence des polices sur lignes financières."""
     meta_flags: list[str] = []
     meta_risk = 0.0
@@ -186,7 +190,15 @@ def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], li
             )
             meta_risk = max(meta_risk, 0.45)
 
-        financial_keywords = ("total", "ttc", "ht", "tva", "iban", "net à payer", "montant")
+        financial_keywords = (
+            "total",
+            "ttc",
+            "ht",
+            "tva",
+            "iban",
+            "net à payer",
+            "montant",
+        )
         for page_idx, page in enumerate(doc):
             if page_idx >= 3:
                 break
@@ -250,24 +262,45 @@ def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], li
                 y_ref = float(sb[3])
                 if (
                     visual_rows
-                    and abs(y_ref - float((visual_rows[-1][0].get("bbox") or (0, 0, 0, 0))[3])) <= 6.0
+                    and abs(
+                        y_ref
+                        - float((visual_rows[-1][0].get("bbox") or (0, 0, 0, 0))[3])
+                    )
+                    <= 6.0
                 ):
                     visual_rows[-1].append(sp)
                 else:
                     visual_rows.append([sp])
 
-            financial_lines: list[tuple[list[dict[str, Any]], tuple[float, float, float, float]]] = []
+            financial_lines: list[
+                tuple[list[dict[str, Any]], tuple[float, float, float, float]]
+            ] = []
             for row_spans in visual_rows:
-                joined_low = " ".join(str(sp.get("text", "")) for sp in row_spans).lower()
+                joined_low = " ".join(
+                    str(sp.get("text", "")) for sp in row_spans
+                ).lower()
                 if any(kw in joined_low for kw in financial_keywords):
-                    xs0 = [float((s.get("bbox") or (0, 0, pw, ph))[0]) for s in row_spans]
-                    ys0 = [float((s.get("bbox") or (0, 0, pw, ph))[1]) for s in row_spans]
-                    xs1 = [float((s.get("bbox") or (0, 0, pw, ph))[2]) for s in row_spans]
-                    ys1 = [float((s.get("bbox") or (0, 0, pw, ph))[3]) for s in row_spans]
-                    financial_lines.append((row_spans, (min(xs0), min(ys0), max(xs1), max(ys1))))
+                    xs0 = [
+                        float((s.get("bbox") or (0, 0, pw, ph))[0]) for s in row_spans
+                    ]
+                    ys0 = [
+                        float((s.get("bbox") or (0, 0, pw, ph))[1]) for s in row_spans
+                    ]
+                    xs1 = [
+                        float((s.get("bbox") or (0, 0, pw, ph))[2]) for s in row_spans
+                    ]
+                    ys1 = [
+                        float((s.get("bbox") or (0, 0, pw, ph))[3]) for s in row_spans
+                    ]
+                    financial_lines.append(
+                        (row_spans, (min(xs0), min(ys0), max(xs1), max(ys1)))
+                    )
 
             for spans, lb in financial_lines:
-                line_fonts = {str(sp.get("font") or "").split("+")[-1].split("-")[0].lower() for sp in spans}
+                line_fonts = {
+                    str(sp.get("font") or "").split("+")[-1].split("-")[0].lower()
+                    for sp in spans
+                }
                 line_sizes = [round(float(sp.get("size") or 10.0), 1) for sp in spans]
                 # Si une même ligne "Total TTC : 14800.00" mélange 2 familles de polices distinctes ou un saut de taille > 2.5pt
                 if len(line_fonts) >= 2 or (
@@ -297,9 +330,14 @@ def _analyze_pdf_structure(file_path: Path) -> tuple[float, float, list[str], li
                     ):
                         # Ignorer si c'est simplement la variante Bold de la même famille principale
                         base_families = {
-                            k.split("-")[0].lower() for k, cnt in all_doc_fonts.items() if cnt >= 2
+                            k.split("-")[0].lower()
+                            for k, cnt in all_doc_fonts.items()
+                            if cnt >= 2
                         }
-                        if base_families and f_clean.split("-")[0].lower() not in base_families:
+                        if (
+                            base_families
+                            and f_clean.split("-")[0].lower() not in base_families
+                        ):
                             font_risk = max(font_risk, 0.75)
                             meta_flags.append(
                                 f"Police isolée '{f_clean}' utilisée uniquement sur la valeur '{sp_txt[:24]}'."
@@ -356,7 +394,9 @@ def analyze_document_forensics(file_path: str | Path) -> ForensicReport:
     )
 
 
-def render_ela_heatmap_png_bytes(file_path: str | Path, page_index: int = 0, dpi: int = 180) -> bytes:
+def render_ela_heatmap_png_bytes(
+    file_path: str | Path, page_index: int = 0, dpi: int = 180
+) -> bytes:
     """Génère une carte thermique PNG (Colormap JET superposée + boîtes de suspicion) pour l'inspection HITL."""
     pages = rasterize_document(file_path, dpi=dpi)
     idx = max(0, min(page_index, len(pages) - 1))

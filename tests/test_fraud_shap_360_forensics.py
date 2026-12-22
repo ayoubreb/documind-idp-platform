@@ -16,7 +16,10 @@ from tests.helpers import build_valid_iban, render_pdf_lines
 
 
 def _wrap_fields(d: dict) -> dict:
-    return {k: {"value": v, "confidence": 0.96, "source_quote": str(v)} for k, v in d.items()}
+    return {
+        k: {"value": v, "confidence": 0.96, "source_quote": str(v)}
+        for k, v in d.items()
+    }
 
 
 def test_exact_shap_additivity_and_fraud_ml_scoring() -> None:
@@ -94,8 +97,15 @@ def test_exact_shap_additivity_and_fraud_ml_scoring() -> None:
         c["shap_value"] for c in fraud_analysis["shap_contributions"]
     )
     assert abs(shap_sum_fraud - fraud_analysis["fraud_risk_score"]) < 1e-3
-    positive_features = {c["feature"] for c in fraud_analysis["shap_contributions"] if c["shap_value"] > 0.05}
-    assert "iban_novelty_flag" in positive_features or "forensic_tamper_score" in positive_features
+    positive_features = {
+        c["feature"]
+        for c in fraud_analysis["shap_contributions"]
+        if c["shap_value"] > 0.05
+    }
+    assert (
+        "iban_novelty_flag" in positive_features
+        or "forensic_tamper_score" in positive_features
+    )
 
 
 def test_pdf_and_image_ela_forensics_tampering_detection(tmp_path: Path) -> None:
@@ -120,8 +130,12 @@ def test_pdf_and_image_ela_forensics_tampering_detection(tmp_path: Path) -> None
     forged_pdf = tmp_path / "forged_doc.pdf"
     doc = fitz.open()
     page = doc.new_page(width=595, height=842)
-    page.insert_text((50, 120), "Facture N° : FAC-2026-777", fontsize=11, fontname="helv")
-    page.insert_text((50, 150), "Fournisseur : ATLAS LOGISTIQUE SARL", fontsize=11, fontname="helv")
+    page.insert_text(
+        (50, 120), "Facture N° : FAC-2026-777", fontsize=11, fontname="helv"
+    )
+    page.insert_text(
+        (50, 150), "Fournisseur : ATLAS LOGISTIQUE SARL", fontsize=11, fontname="helv"
+    )
     # Même ordonnée y=200 avec deux familles de polices et tailles différentes (montant falsifié)
     page.insert_text((50, 200), "Net à payer TTC : ", fontsize=11, fontname="helv")
     page.insert_text((165, 200), "98400.00 MAD", fontsize=15, fontname="cour")
@@ -206,7 +220,13 @@ def test_e2e_supplier_360_bec_iban_swap_and_expired_attestation(
     up_bec = client.post(
         "/api/v1/documents/upload",
         headers=analyst_headers,
-        files={"file": ("facture_bec_fraud.pdf", bec_inv_path.read_bytes(), "application/pdf")},
+        files={
+            "file": (
+                "facture_bec_fraud.pdf",
+                bec_inv_path.read_bytes(),
+                "application/pdf",
+            )
+        },
     )
     bec_id = up_bec.json()["document_id"]
     proc_bec = client.post(
@@ -240,7 +260,13 @@ def test_e2e_supplier_360_bec_iban_swap_and_expired_attestation(
     up_att = client.post(
         "/api/v1/documents/upload",
         headers=analyst_headers,
-        files={"file": ("att_maghreb_exp.pdf", att_exp_path.read_bytes(), "application/pdf")},
+        files={
+            "file": (
+                "att_maghreb_exp.pdf",
+                att_exp_path.read_bytes(),
+                "application/pdf",
+            )
+        },
     )
     att_id = up_att.json()["document_id"]
     client.post(
@@ -270,7 +296,13 @@ def test_e2e_supplier_360_bec_iban_swap_and_expired_attestation(
     up_mag = client.post(
         "/api/v1/documents/upload",
         headers=analyst_headers,
-        files={"file": ("facture_maghreb.pdf", mag_inv_path.read_bytes(), "application/pdf")},
+        files={
+            "file": (
+                "facture_maghreb.pdf",
+                mag_inv_path.read_bytes(),
+                "application/pdf",
+            )
+        },
     )
     mag_id = up_mag.json()["document_id"]
     proc_mag = client.post(

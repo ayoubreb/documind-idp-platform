@@ -163,16 +163,22 @@ def test_e2e_hitl_tva_mismatch_validation_and_audit_snapshots(
     assert kpis.status_code == 200
     assert kpis.json()["total_documents"] == 1
 
-    csv_exp = client.get("/api/v1/documents/export?format=csv&status=VALIDATED", headers=auditor_headers)
+    csv_exp = client.get(
+        "/api/v1/documents/export?format=csv&status=VALIDATED", headers=auditor_headers
+    )
     assert csv_exp.status_code == 200
     assert "FAC-2026-0891" in csv_exp.text
 
-    json_exp = client.get("/api/v1/documents/export?format=json&status=VALIDATED", headers=auditor_headers)
+    json_exp = client.get(
+        "/api/v1/documents/export?format=json&status=VALIDATED", headers=auditor_headers
+    )
     assert json_exp.status_code == 200
     assert len(json_exp.json()) == 1
 
     # Vérification pages, listing filtré, audit-logs et référentiel PO
-    pages_resp = client.get(f"/api/v1/documents/{doc_id}/pages", headers=auditor_headers)
+    pages_resp = client.get(
+        f"/api/v1/documents/{doc_id}/pages", headers=auditor_headers
+    )
     assert pages_resp.status_code == 200
     assert pages_resp.json()["page_count"] == 1
 

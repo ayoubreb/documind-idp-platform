@@ -12,7 +12,9 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000/api/v1").rstrip(
 class DocuMindAPIClient:
     """Client HTTP synchrone injectant automatiquement le jeton Bearer JWT."""
 
-    def __init__(self, base_url: str = API_BASE_URL, token: Optional[str] = None) -> None:
+    def __init__(
+        self, base_url: str = API_BASE_URL, token: Optional[str] = None
+    ) -> None:
         self.base_url = base_url
         self.token = token or st.session_state.get("jwt_token")
 
@@ -36,7 +38,9 @@ class DocuMindAPIClient:
             resp.raise_for_status()
             return resp.json()
 
-    def upload_document(self, filename: str, content: bytes, mime_type: str) -> httpx.Response:
+    def upload_document(
+        self, filename: str, content: bytes, mime_type: str
+    ) -> httpx.Response:
         with httpx.Client(timeout=30.0) as client:
             return client.post(
                 f"{self.base_url}/documents/upload",
@@ -151,7 +155,9 @@ class DocuMindAPIClient:
             resp.raise_for_status()
             return resp.json()
 
-    def get_kpis(self, from_date: Optional[str] = None, to_date: Optional[str] = None) -> dict[str, Any]:
+    def get_kpis(
+        self, from_date: Optional[str] = None, to_date: Optional[str] = None
+    ) -> dict[str, Any]:
         params: dict[str, str] = {}
         if from_date:
             params["from_date"] = from_date
@@ -167,7 +173,9 @@ class DocuMindAPIClient:
             resp.raise_for_status()
             return resp.json()
 
-    def get_audit_logs(self, document_id: Optional[str] = None, limit: int = 100) -> list[dict[str, Any]]:
+    def get_audit_logs(
+        self, document_id: Optional[str] = None, limit: int = 100
+    ) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"limit": limit}
         if document_id:
             params["document_id"] = document_id
@@ -181,7 +189,9 @@ class DocuMindAPIClient:
             resp.raise_for_status()
             return resp.json()
 
-    def export_documents(self, export_format: str = "csv", status: Optional[str] = None) -> bytes:
+    def export_documents(
+        self, export_format: str = "csv", status: Optional[str] = None
+    ) -> bytes:
         params: dict[str, str] = {"format": export_format}
         if status:
             params["status"] = status
@@ -336,6 +346,8 @@ class DocuMindAPIClient:
 def require_authenticated_client() -> DocuMindAPIClient:
     """Vérifie la présence d'un jeton JWT en session avant d'afficher une page protégée."""
     if not st.session_state.get("jwt_token"):
-        st.warning("Veuillez vous authentifier sur la page d'accueil pour accéder à ce module.")
+        st.warning(
+            "Veuillez vous authentifier sur la page d'accueil pour accéder à ce module."
+        )
         st.stop()
     return DocuMindAPIClient()

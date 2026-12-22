@@ -581,7 +581,9 @@ def section_title(title: str, hint: str = "") -> None:
 
 
 def status_chip(label: str, kind: str = "neutral") -> str:
-    safe_kind = kind if kind in {"ok", "warn", "danger", "info", "neutral"} else "neutral"
+    safe_kind = (
+        kind if kind in {"ok", "warn", "danger", "info", "neutral"} else "neutral"
+    )
     return f'<span class="dm-chip {safe_kind}">{html.escape(label)}</span>'
 
 
@@ -655,6 +657,10 @@ def style_plotly(fig, height: Optional[int] = None):
     if height is not None:
         layout["height"] = height
     fig.update_layout(**layout)
-    fig.update_xaxes(gridcolor="rgba(208,213,220,.55)", zerolinecolor="rgba(208,213,220,.8)")
-    fig.update_yaxes(gridcolor="rgba(208,213,220,.55)", zerolinecolor="rgba(208,213,220,.8)")
+    fig.update_xaxes(
+        gridcolor="rgba(208,213,220,.55)", zerolinecolor="rgba(208,213,220,.8)"
+    )
+    fig.update_yaxes(
+        gridcolor="rgba(208,213,220,.55)", zerolinecolor="rgba(208,213,220,.8)"
+    )
     return fig

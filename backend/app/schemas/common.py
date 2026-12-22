@@ -10,7 +10,9 @@ def _validate_normalized_bbox(bbox: Optional[list[float]]) -> Optional[list[floa
     if bbox is None:
         return None
     if len(bbox) != 4:
-        raise ValueError("bbox doit contenir exactement 4 coordonnées [x0, y0, x1, y1].")
+        raise ValueError(
+            "bbox doit contenir exactement 4 coordonnées [x0, y0, x1, y1]."
+        )
     clamped = [round(max(0.0, min(1.0, float(c))), 4) for c in bbox]
     if clamped[2] < clamped[0]:
         clamped[0], clamped[2] = clamped[2], clamped[0]
@@ -24,9 +26,15 @@ class ExtractedField(BaseModel, Generic[T]):
 
     model_config = ConfigDict(extra="forbid")
 
-    value: Optional[T] = Field(None, description="Valeur normalisée ou null si absente du document")
-    confidence: float = Field(..., ge=0.0, le=1.0, description="Score agrégé OCR + VLM/LLM")
-    source_quote: Optional[str] = Field(None, description="Extrait brut OCR/VLM justifiant la valeur")
+    value: Optional[T] = Field(
+        None, description="Valeur normalisée ou null si absente du document"
+    )
+    confidence: float = Field(
+        ..., ge=0.0, le=1.0, description="Score agrégé OCR + VLM/LLM"
+    )
+    source_quote: Optional[str] = Field(
+        None, description="Extrait brut OCR/VLM justifiant la valeur"
+    )
     bbox: Optional[list[float]] = Field(
         default=None,
         description="Coordonnées normalisées [x0, y0, x1, y1] dans [0, 1] sur la page",
@@ -48,18 +56,30 @@ class LineItemSchema(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    description: str = Field(..., min_length=1, description="Désignation de l'article ou prestation")
+    description: str = Field(
+        ..., min_length=1, description="Désignation de l'article ou prestation"
+    )
     quantity: Decimal = Field(..., description="Quantité facturée ou commandée")
     unit_price_ht: Decimal = Field(..., description="Prix unitaire Hors Taxes")
-    tva_rate: Optional[Decimal] = Field(default=None, description="Taux de TVA de la ligne (%)")
-    line_total_ht: Decimal = Field(..., description="Montant total HT de la ligne (Qté × PU HT)")
-    confidence: float = Field(default=0.90, ge=0.0, le=1.0, description="Score de confiance de la ligne")
-    source_quote: Optional[str] = Field(default=None, description="Segment source de la ligne")
+    tva_rate: Optional[Decimal] = Field(
+        default=None, description="Taux de TVA de la ligne (%)"
+    )
+    line_total_ht: Decimal = Field(
+        ..., description="Montant total HT de la ligne (Qté × PU HT)"
+    )
+    confidence: float = Field(
+        default=0.90, ge=0.0, le=1.0, description="Score de confiance de la ligne"
+    )
+    source_quote: Optional[str] = Field(
+        default=None, description="Segment source de la ligne"
+    )
     bbox: Optional[list[float]] = Field(
         default=None,
         description="Coordonnées normalisées [x0, y0, x1, y1] de la ligne dans [0, 1]",
     )
-    page: Optional[int] = Field(default=0, ge=0, description="Indice 0-based de la page")
+    page: Optional[int] = Field(
+        default=0, ge=0, description="Indice 0-based de la page"
+    )
 
     @field_validator("bbox")
     @classmethod

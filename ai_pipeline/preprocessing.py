@@ -27,7 +27,9 @@ def rasterize_document(file_path: str | Path, dpi: int = 300) -> list[np.ndarray
         with fitz.open(path) as doc:
             for page in doc:
                 pix = page.get_pixmap(matrix=matrix, alpha=False)
-                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
+                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
+                    pix.height, pix.width, pix.n
+                )
                 bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
                 pages.append(bgr)
         return pages
@@ -42,7 +44,9 @@ def rasterize_document(file_path: str | Path, dpi: int = 300) -> list[np.ndarray
     raise ValueError(f"Extension non supportée : {suffix}")
 
 
-def render_page_png_bytes(file_path: str | Path, page_index: int = 0, dpi: int = 180) -> bytes:
+def render_page_png_bytes(
+    file_path: str | Path, page_index: int = 0, dpi: int = 180
+) -> bytes:
     """Génère un aperçu PNG en mémoire pour la prévisualisation HITL Streamlit."""
     path = Path(file_path)
     suffix = path.suffix.lower()
@@ -103,7 +107,9 @@ def _fast_nlm_denoise(gray: np.ndarray, h: float = 10.0) -> np.ndarray:
     height, width = gray.shape[:2]
     max_dim = max(height, width)
     if max_dim <= 1600:
-        return cv2.fastNlMeansDenoising(gray, None, h=h, templateWindowSize=7, searchWindowSize=15)
+        return cv2.fastNlMeansDenoising(
+            gray, None, h=h, templateWindowSize=7, searchWindowSize=15
+        )
 
     # Estimation du champ de bruit à demi-résolution pour préserver la netteté 300 DPI des glyphes
     scale = 1400.0 / float(max_dim)
@@ -112,9 +118,13 @@ def _fast_nlm_denoise(gray: np.ndarray, h: float = 10.0) -> np.ndarray:
         (max(1, int(width * scale)), max(1, int(height * scale))),
         interpolation=cv2.INTER_AREA,
     )
-    small_denoised = cv2.fastNlMeansDenoising(small, None, h=h, templateWindowSize=7, searchWindowSize=15)
+    small_denoised = cv2.fastNlMeansDenoising(
+        small, None, h=h, templateWindowSize=7, searchWindowSize=15
+    )
     noise_small = small.astype(np.int16) - small_denoised.astype(np.int16)
-    noise_full = cv2.resize(noise_small, (width, height), interpolation=cv2.INTER_LINEAR)
+    noise_full = cv2.resize(
+        noise_small, (width, height), interpolation=cv2.INTER_LINEAR
+    )
     cleaned = np.clip(gray.astype(np.int16) - noise_full, 0, 255).astype(np.uint8)
     return cleaned
 
@@ -154,15 +164,24 @@ def extract_embedded_pdf_text(file_path: str | Path) -> str:
 
 def extract_embedded_pdf_blocks(
     file_path: str | Path,
-) -> list[tuple[int, tuple[float, float, float, float], tuple[float, float, float, float], str]]:
+) -> list[
+    tuple[
+        int, tuple[float, float, float, float], tuple[float, float, float, float], str
+    ]
+]:
     """Extrait chaque ligne vectorielle d'un PDF avec ses coordonnées exactes (page, bbox_abs, norm_bbox, text)."""
     path = Path(file_path)
     if path.suffix.lower() != ".pdf" or not path.exists():
         return []
 
-    extracted: list[tuple[int, tuple[float, float, float, float], tuple[float, float, float, float], str]] = (
-        []
-    )
+    extracted: list[
+        tuple[
+            int,
+            tuple[float, float, float, float],
+            tuple[float, float, float, float],
+            str,
+        ]
+    ] = []
     y_offset = 0.0
     with fitz.open(path) as doc:
         for page_idx, page in enumerate(doc):
@@ -175,11 +194,15 @@ def extract_embedded_pdf_blocks(
                 for line in block.get("lines", []):
                     spans = line.get("spans", [])
                     line_txt = " ".join(
-                        str(sp.get("text", "")).strip() for sp in spans if str(sp.get("text", "")).strip()
+                        str(sp.get("text", "")).strip()
+                        for sp in spans
+                        if str(sp.get("text", "")).strip()
                     ).strip()
                     if not line_txt:
                         continue
-                    x0, y0, x1, y1 = (float(v) for v in line.get("bbox", (0.0, 0.0, pw, ph)))
+                    x0, y0, x1, y1 = (
+                        float(v) for v in line.get("bbox", (0.0, 0.0, pw, ph))
+                    )
                     norm_bbox = (
                         round(max(0.0, min(1.0, x0 / pw)), 4),
                         round(max(0.0, min(1.0, y0 / ph)), 4),
@@ -220,14 +243,18 @@ def detect_table_regions(image: np.ndarray) -> list[tuple[float, float, float, f
     if h < 40 or w < 40:
         return []
 
-    inv = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 15, 8)
+    inv = cv2.adaptiveThreshold(
+        gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 15, 8
+    )
     horiz_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(25, w // 18), 1))
     vert_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(20, h // 25)))
 
     horiz_lines = cv2.morphologyEx(inv, cv2.MORPH_OPEN, horiz_kernel, iterations=1)
     vert_lines = cv2.morphologyEx(inv, cv2.MORPH_OPEN, vert_kernel, iterations=1)
     grid = cv2.add(horiz_lines, vert_lines)
-    grid = cv2.dilate(grid, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)), iterations=2)
+    grid = cv2.dilate(
+        grid, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)), iterations=2
+    )
 
     contours, _ = cv2.findContours(grid, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     regions: list[tuple[float, float, float, float]] = []
@@ -277,7 +304,9 @@ def render_annotated_page_png_bytes(
                 if (
                     isinstance(bbox, list)
                     and len(bbox) == 4
-                    and (item_page is None and page_index == 0 or item_page == page_index)
+                    and (
+                        item_page is None and page_index == 0 or item_page == page_index
+                    )
                 ):
                     conf = float(item.get("confidence", 0.9) or 0.9)
                     is_hl = highlight_field in {"line_items", f"line_item_{idx}"}
@@ -339,12 +368,16 @@ def render_annotated_page_png_bytes(
 
         cv2.rectangle(canvas, (x0, y0), (x1, y1), color, thickness=thickness)
 
-        safe_tag = f"{label_name} ({conf:.2f})".encode("ascii", "ignore").decode("ascii")
+        safe_tag = f"{label_name} ({conf:.2f})".encode("ascii", "ignore").decode(
+            "ascii"
+        )
         font_scale = 0.44
         (tw, th), _ = cv2.getTextSize(safe_tag, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)
         tag_y1 = max(th + 6, y0)
         tag_y0 = max(0, tag_y1 - th - 6)
-        cv2.rectangle(canvas, (x0, tag_y0), (min(w - 1, x0 + tw + 8), tag_y1), color, -1)
+        cv2.rectangle(
+            canvas, (x0, tag_y0), (min(w - 1, x0 + tw + 8), tag_y1), color, -1
+        )
         cv2.putText(
             canvas,
             safe_tag,

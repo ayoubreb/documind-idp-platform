@@ -1,0 +1,33 @@
+groups:
+  - name: documind_production_alerts
+    interval: 15s
+    rules:
+      - alert: DocuMindApiDown
+        expr: up{job="documind-api-azure"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: documind-ai
+        annotations:
+          summary: "DocuMind AI API indisponible (up == 0)"
+          description: "L'instance Azure App Service ne répond plus au scrape Prometheus depuis plus d'1 minute."
+
+      - alert: DocuMindHighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{handler="/api/v1/predict/classify"}[5m]))) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: documind-ai
+        annotations:
+          summary: "Latence P95 élevée (> 0.5s) sur /api/v1/predict/classify"
+          description: "Le 95e centile du temps de réponse dépasse 500 ms depuis plus de 2 minutes."
+
+      - alert: DocuMindHigh5xxErrorRate
+        expr: (100 * (sum(rate(http_requests_total{status=~"5..|5xx"}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)) > 5
+        for: 2m
+        labels:
+          severity: critical
+          service: documind-ai
+        annotations:
+          summary: "Taux d'erreur HTTP 5xx > 5%"
+          description: "Plus de 5% des requêtes HTTP retournent une erreur serveur 5xx depuis plus de 2 minutes."

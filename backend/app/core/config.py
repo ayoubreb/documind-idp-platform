@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -5,7 +6,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     environment: str = "development"
-    database_url: str = "postgresql+psycopg2://documind:change_me@localhost:5432/documind"
+    database_url: str = "sqlite:///./documind_local.db"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _fallback_sqlite_when_empty(cls, val: object) -> str:
+        if val is None or not str(val).strip():
+            return "sqlite:///./documind_local.db"
+        return str(val).strip()
 
     jwt_secret_key: str = "documind_dev_secret_key_change_in_production_32b"
     jwt_algorithm: str = "HS256"

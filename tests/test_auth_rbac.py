@@ -4,9 +4,9 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.entities import UserRole
-from app.core.config import settings
 from app.routers import auth as auth_router
 
 
@@ -69,7 +69,11 @@ def test_rbac_auditor_forbidden_on_upload_validate_and_admin(
     val_resp = client.patch(
         "/api/v1/documents/00000000-0000-0000-0000-000000000001/validate",
         headers=auditor_headers,
-        json={"validated_data": {}, "resolved_anomaly_ids": [], "decision": "VALIDATED"},
+        json={
+            "validated_data": {},
+            "resolved_anomaly_ids": [],
+            "decision": "VALIDATED",
+        },
     )
     assert val_resp.status_code == 403
 
@@ -78,7 +82,9 @@ def test_rbac_auditor_forbidden_on_upload_validate_and_admin(
     assert adm_resp.status_code == 403
 
 
-def test_admin_can_manage_users_and_stp_threshold(client: TestClient, admin_headers: dict[str, str]) -> None:
+def test_admin_can_manage_users_and_stp_threshold(
+    client: TestClient, admin_headers: dict[str, str]
+) -> None:
     create_resp = client.post(
         "/api/v1/admin/users",
         headers=admin_headers,

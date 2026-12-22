@@ -3,7 +3,6 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-
 from api_client import require_authenticated_client
 from ui import page_header, section_title, sidebar_profile, style_plotly
 
@@ -30,7 +29,9 @@ drift_info = status_data.get("drift_monitoring") or {}
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Version classifieur", str(clf_info.get("model_version", "N/A")))
 k2.metric("CV F1-Macro", f"{float(clf_info.get('cv_f1_macro', 0.0)) * 100:.1f} %")
-k3.metric("Dossiers HITL capitalisés", str(status_data.get("hitl_validated_documents", 0)))
+k3.metric(
+    "Dossiers HITL capitalisés", str(status_data.get("hitl_validated_documents", 0))
+)
 k4.metric(
     "Seuil STP recommandé",
     f"{float(status_data.get('recommended_stp_threshold', 0.85)):.2f}",
@@ -64,7 +65,9 @@ if role in {"ADMIN", "ANALYST"}:
                 use_container_width=True,
             ):
                 client.update_stp_threshold(rec_t)
-                st.success(f"Seuil STP mis à jour à {rec_t:.2f} (couverture cible 90 %).")
+                st.success(
+                    f"Seuil STP mis à jour à {rec_t:.2f} (couverture cible 90 %)."
+                )
                 st.rerun()
         else:
             st.info(
@@ -95,7 +98,12 @@ with left_col:
 
     st.markdown("##### Mémoire few-shot par type")
     fs_map = status_data.get("few_shot_memory_by_type") or {}
-    df_fs = pd.DataFrame([{"Type documentaire": k, "Exemples validés HITL": v} for k, v in fs_map.items()])
+    df_fs = pd.DataFrame(
+        [
+            {"Type documentaire": k, "Exemples validés HITL": v}
+            for k, v in fs_map.items()
+        ]
+    )
     st.dataframe(df_fs, use_container_width=True, hide_index=True)
 
 with right_col:
@@ -118,7 +126,9 @@ with right_col:
         style_plotly(fig_acc, height=340)
         st.plotly_chart(fig_acc, use_container_width=True)
     else:
-        st.info("Validez un premier document en HITL pour mesurer l'exactitude champ par champ.")
+        st.info(
+            "Validez un premier document en HITL pour mesurer l'exactitude champ par champ."
+        )
 
     st.markdown("##### Drift OCR & calibration")
     if drift_info.get("drift_detected"):

@@ -57,10 +57,14 @@ def test_schema_rejects_extra_fields() -> None:
 
 def test_confidence_bounds_enforced() -> None:
     with pytest.raises(ValidationError):
-        ExtractedField[str].model_validate({"value": "X", "confidence": 1.25, "source_quote": "X"})
+        ExtractedField[str].model_validate(
+            {"value": "X", "confidence": 1.25, "source_quote": "X"}
+        )
 
     with pytest.raises(ValidationError):
-        ExtractedField[str].model_validate({"value": "X", "confidence": -0.05, "source_quote": "X"})
+        ExtractedField[str].model_validate(
+            {"value": "X", "confidence": -0.05, "source_quote": "X"}
+        )
 
 
 def test_null_fields_accepted_without_hallucination() -> None:

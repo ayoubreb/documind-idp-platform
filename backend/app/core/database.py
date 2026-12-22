@@ -10,7 +10,9 @@ class Base(DeclarativeBase):
     """Classe de base déclarative SQLAlchemy 2.0."""
 
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+connect_args = (
+    {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+)
 
 engine = create_engine(
     settings.database_url,
@@ -27,7 +29,9 @@ if settings.database_url.startswith("sqlite"):
         cursor.close()
 
 
-SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False, class_=Session)
+SessionLocal = sessionmaker(
+    bind=engine, autocommit=False, autoflush=False, class_=Session
+)
 
 
 def get_db() -> Generator[Session, None, None]:

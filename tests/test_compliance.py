@@ -17,7 +17,10 @@ from tests.helpers import build_valid_iban, corrupt_iban
 
 
 def _wrap(d: dict) -> dict:
-    return {k: {"value": v, "confidence": 0.95, "source_quote": str(v)} for k, v in d.items()}
+    return {
+        k: {"value": v, "confidence": 0.95, "source_quote": str(v)}
+        for k, v in d.items()
+    }
 
 
 def test_r1_tva_arithmetic_and_tolerance() -> None:
@@ -100,7 +103,10 @@ def test_r2_duplicate_invoice_detection(db_session: Session) -> None:
     db_session.commit()
 
     rep = ComplianceEngine(db_session).evaluate("FACTURE", payload)
-    assert any(f.rule_code == "DUPLICATE_INVOICE" and f.severity == Severity.CRITICAL for f in rep.findings)
+    assert any(
+        f.rule_code == "DUPLICATE_INVOICE" and f.severity == Severity.CRITICAL
+        for f in rep.findings
+    )
 
 
 def test_r3_iban_modulo97_iso13616() -> None:
@@ -113,7 +119,10 @@ def test_r3_iban_modulo97_iso13616() -> None:
     assert validate_iban_iso13616(invalid_ma) is False
 
     rep = ComplianceEngine(db=None).evaluate("RIB", _wrap({"iban": invalid_ma}))
-    assert any(f.rule_code == "INVALID_IBAN" and f.severity == Severity.CRITICAL for f in rep.findings)
+    assert any(
+        f.rule_code == "INVALID_IBAN" and f.severity == Severity.CRITICAL
+        for f in rep.findings
+    )
 
 
 def test_r4_po_matching_rapidfuzz_and_2pct_threshold(db_session: Session) -> None:
@@ -150,7 +159,10 @@ def test_r4_po_matching_rapidfuzz_and_2pct_threshold(db_session: Session) -> Non
         }
     )
     rep_diff = engine.evaluate("FACTURE", over_2pct)
-    assert any(f.rule_code == "PO_AMOUNT_DIFF" and f.severity == Severity.CRITICAL for f in rep_diff.findings)
+    assert any(
+        f.rule_code == "PO_AMOUNT_DIFF" and f.severity == Severity.CRITICAL
+        for f in rep_diff.findings
+    )
 
 
 def test_r5_regulatory_tax_id_and_expiry() -> None:
@@ -166,17 +178,24 @@ def test_r5_regulatory_tax_id_and_expiry() -> None:
         }
     )
     rep = engine.evaluate("ATTESTATION", expired_att)
-    assert any(f.rule_code == "REGULATORY_EXPIRED" and f.severity == Severity.MEDIUM for f in rep.findings)
+    assert any(
+        f.rule_code == "REGULATORY_EXPIRED" and f.severity == Severity.MEDIUM
+        for f in rep.findings
+    )
 
 
 def test_r6_isolation_forest_statistical_outlier() -> None:
     detector = StatisticalAnomalyDetector(db=None)
     history = [(14400.0 + (i % 4) * 120.0, 3.0) for i in range(20)]
 
-    normal_res = detector.evaluate_from_history(14500.0, 3.0, history, "ATLAS LOGISTIQUE SARL")
+    normal_res = detector.evaluate_from_history(
+        14500.0, 3.0, history, "ATLAS LOGISTIQUE SARL"
+    )
     assert normal_res is None
 
-    outlier_res = detector.evaluate_from_history(185000.0, 3.0, history, "ATLAS LOGISTIQUE SARL")
+    outlier_res = detector.evaluate_from_history(
+        185000.0, 3.0, history, "ATLAS LOGISTIQUE SARL"
+    )
     assert outlier_res is not None
     assert outlier_res.rule_code == "STAT_OUTLIER_AMOUNT"
     assert outlier_res.severity == Severity.MEDIUM
@@ -189,5 +208,7 @@ def test_global_confidence_blocks_stp_on_critical_anomaly() -> None:
     assert s_clean >= 0.85
 
     # Même avec OCR/Classif/LLM parfaits (1.0), P_crit = 0.50 plafonne S_global <= 0.50 (< 0.85)
-    s_crit = compute_global_confidence(s_ocr=1.0, s_classif=1.0, s_llm=1.0, s_rules=0.50, has_critical=True)
+    s_crit = compute_global_confidence(
+        s_ocr=1.0, s_classif=1.0, s_llm=1.0, s_rules=0.50, has_critical=True
+    )
     assert s_crit < 0.85

@@ -1,9 +1,9 @@
 """Dossier Fournisseur 360° : Entity Resolution multi-documents & contrôles croisés P2P (RIB, Attestation, PO)."""
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-import re
 from typing import Any, Optional
 from uuid import UUID
 
@@ -106,17 +106,23 @@ class _SupplierBucket:
 class Supplier360Service:
     """Construit la vue Dossier Fournisseur 360° et évalue les règles inter-documents (R7, R8, R4b)."""
 
-    def __init__(self, db: Optional[Session], reference_date: Optional[date] = None) -> None:
+    def __init__(
+        self, db: Optional[Session], reference_date: Optional[date] = None
+    ) -> None:
         self.db = db
         self.reference_date = reference_date or date.today()
 
-    def _build_buckets(self, exclude_doc_id: Optional[UUID] = None) -> list[_SupplierBucket]:
+    def _build_buckets(
+        self, exclude_doc_id: Optional[UUID] = None
+    ) -> list[_SupplierBucket]:
         if self.db is None:
             return []
 
         buckets: list[_SupplierBucket] = []
 
-        def _find_or_create(raw_name: Optional[str], raw_tax: Optional[str]) -> Optional[_SupplierBucket]:
+        def _find_or_create(
+            raw_name: Optional[str], raw_tax: Optional[str]
+        ) -> Optional[_SupplierBucket]:
             c_name = canonicalize_vendor_name(raw_name)
             c_tax = clean_tax_id_str(raw_tax)
             if not c_name and not c_tax:
@@ -135,7 +141,9 @@ class Supplier360Service:
             if b is not None:
                 b.purchase_orders.append(po)
 
-        docs = self.db.scalars(select(Document).order_by(Document.created_at.desc())).all()
+        docs = self.db.scalars(
+            select(Document).order_by(Document.created_at.desc())
+        ).all()
         for doc in docs:
             if exclude_doc_id is not None and doc.id == exclude_doc_id:
                 continue
@@ -234,7 +242,9 @@ class Supplier360Service:
         reference_ibans = rib_ibans if rib_ibans else hist_invoice_ibans
         if inv_iban and reference_ibans and inv_iban not in reference_ibans:
             signals.iban_novelty_flag = 1.0
-            src_label = "RIB validé" if rib_ibans else "historique des factures validées"
+            src_label = (
+                "RIB validé" if rib_ibans else "historique des factures validées"
+            )
             expected_sample = sorted(reference_ibans)[0]
             signals.findings.append(
                 ComplianceFinding(
@@ -267,10 +277,16 @@ class Supplier360Service:
         # R4b — PO_CUMULATIVE_OVERRUN (CRITICAL) : détection du fractionnement de factures (Invoice Splitting) sur un PO
         if po_ref and inv_ttc is not None and inv_ttc > Decimal("0"):
             matched_po = next(
-                (p for p in matched_bucket.purchase_orders if _norm_str(p.po_number) == po_ref),
+                (
+                    p
+                    for p in matched_bucket.purchase_orders
+                    if _norm_str(p.po_number) == po_ref
+                ),
                 None,
             )
-            if matched_po is not None and Decimal(str(matched_po.expected_amount_ttc)) > Decimal("0"):
+            if matched_po is not None and Decimal(
+                str(matched_po.expected_amount_ttc)
+            ) > Decimal("0"):
                 expected_po_ttc = Decimal(str(matched_po.expected_amount_ttc))
                 prior_po_sum = Decimal("0.00")
                 prior_po_count = 0
@@ -290,12 +306,17 @@ class Supplier360Service:
                 cumulative_ttc = prior_po_sum + inv_ttc
                 if cumulative_ttc > expected_po_ttc:
                     signals.po_cumulative_overrun_pct = float(
-                        ((cumulative_ttc - expected_po_ttc) / expected_po_ttc) * Decimal("100")
+                        ((cumulative_ttc - expected_po_ttc) / expected_po_ttc)
+                        * Decimal("100")
                     )
 
-                if prior_po_count >= 1 and cumulative_ttc > (expected_po_ttc * Decimal("1.02")):
+                if prior_po_count >= 1 and cumulative_ttc > (
+                    expected_po_ttc * Decimal("1.02")
+                ):
                     over_pct = (
-                        (cumulative_ttc - expected_po_ttc) * Decimal("100") / expected_po_ttc
+                        (cumulative_ttc - expected_po_ttc)
+                        * Decimal("100")
+                        / expected_po_ttc
                     ).quantize(Decimal("0.01"))
                     signals.findings.append(
                         ComplianceFinding(
@@ -311,12 +332,19 @@ class Supplier360Service:
 
         return signals
 
-    def _serialize_bucket(self, b: _SupplierBucket, include_details: bool = False) -> dict[str, Any]:
+    def _serialize_bucket(
+        self, b: _SupplierBucket, include_details: bool = False
+    ) -> dict[str, Any]:
         validated_statuses = {DocStatus.AUTO_VALIDATED, DocStatus.VALIDATED}
         rib_ibans: list[str] = []
         attestation_dates: list[date] = []
         invoiced_ttc = Decimal("0.00")
-        doc_counts: dict[str, int] = {"FACTURE": 0, "BON_COMMANDE": 0, "RIB": 0, "ATTESTATION": 0}
+        doc_counts: dict[str, int] = {
+            "FACTURE": 0,
+            "BON_COMMANDE": 0,
+            "RIB": 0,
+            "ATTESTATION": 0,
+        }
         open_anomalies = 0
         fraud_scores: list[float] = []
         doc_items: list[dict[str, Any]] = []
@@ -330,14 +358,19 @@ class Supplier360Service:
 
             payload = (ext.validated_data or ext.extracted_data or {}) if ext else {}
             f_analysis = (ext.fraud_analysis or {}) if ext else {}
-            if isinstance(f_analysis, dict) and f_analysis.get("fraud_risk_score") is not None:
+            if (
+                isinstance(f_analysis, dict)
+                and f_analysis.get("fraud_risk_score") is not None
+            ):
                 fraud_scores.append(float(f_analysis["fraud_risk_score"]))
 
             if doc.doc_type == DocType.RIB and doc.status in validated_statuses:
                 ib = clean_iban_str(_val(payload, "iban"))
                 if ib and ib not in rib_ibans:
                     rib_ibans.append(ib)
-            elif doc.doc_type == DocType.ATTESTATION and doc.status != DocStatus.REJECTED:
+            elif (
+                doc.doc_type == DocType.ATTESTATION and doc.status != DocStatus.REJECTED
+            ):
                 ed = _to_date(_val(payload, "expiry_date"))
                 if ed is not None:
                     attestation_dates.append(ed)
@@ -363,7 +396,11 @@ class Supplier360Service:
                 )
 
         po_committed = sum(
-            (Decimal(str(p.expected_amount_ttc)) for p in b.purchase_orders if p.status == "OPEN"),
+            (
+                Decimal(str(p.expected_amount_ttc))
+                for p in b.purchase_orders
+                if p.status == "OPEN"
+            ),
             Decimal("0.00"),
         )
         has_po = len(b.purchase_orders) > 0 or doc_counts["BON_COMMANDE"] > 0
@@ -384,7 +421,9 @@ class Supplier360Service:
             if po_committed > Decimal("0")
             else 0.0
         )
-        avg_fraud = round(sum(fraud_scores) / len(fraud_scores), 4) if fraud_scores else 0.0
+        avg_fraud = (
+            round(sum(fraud_scores) / len(fraud_scores), 4) if fraud_scores else 0.0
+        )
         max_fraud = max(fraud_scores) if fraud_scores else 0.0
 
         if max_fraud >= 0.65 or has_expired_att or open_anomalies >= 2:
@@ -405,7 +444,9 @@ class Supplier360Service:
             "validated_ibans": rib_ibans,
             "has_valid_attestation": has_valid_att,
             "has_expired_attestation": has_expired_att,
-            "latest_attestation_expiry": best_expiry.isoformat() if best_expiry else None,
+            "latest_attestation_expiry": (
+                best_expiry.isoformat() if best_expiry else None
+            ),
             "po_total_committed_ttc": float(po_committed),
             "invoiced_total_ttc": float(invoiced_ttc),
             "po_budget_utilization_pct": utilization_pct,
@@ -432,7 +473,11 @@ class Supplier360Service:
         profiles = [self._serialize_bucket(b, include_details=False) for b in buckets]
         return sorted(
             profiles,
-            key=lambda p: (-p["open_anomalies_count"], -p["invoiced_total_ttc"], p["canonical_name"]),
+            key=lambda p: (
+                -p["open_anomalies_count"],
+                -p["invoiced_total_ttc"],
+                p["canonical_name"],
+            ),
         )
 
     def get_supplier_dossier(self, supplier_key: str) -> Optional[dict[str, Any]]:

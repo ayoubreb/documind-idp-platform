@@ -1,13 +1,13 @@
 """Active Learning & MLOps : Few-Shot dynamique par fournisseur, Ré-entraînement HITL & Conformal Prediction STP."""
 
 import csv
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
 import json
 import logging
 import math
-from pathlib import Path
 import pickle
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID
 
@@ -94,7 +94,9 @@ class STPMetaCalibrator:
         min_exceptions_for_active: int = MIN_HITL_ACTIVE_EXCEPTIONS,
     ) -> None:
         self.alpha = alpha
-        self.min_hitl_for_active = max(self.MIN_HITL_CALIBRATION_SAMPLES, int(min_hitl_for_active))
+        self.min_hitl_for_active = max(
+            self.MIN_HITL_CALIBRATION_SAMPLES, int(min_hitl_for_active)
+        )
         self.min_exceptions_for_active = max(1, int(min_exceptions_for_active))
         self.scaler = StandardScaler()
         self.clf = LogisticRegression(class_weight="balanced", random_state=42)
@@ -120,7 +122,10 @@ class STPMetaCalibrator:
                 "heuristic",
                 f"heuristic_fallback (<{self.MIN_HITL_CALIBRATION_SAMPLES} HITL)",
             )
-        if real_count < self.min_hitl_for_active or real_exceptions < self.min_exceptions_for_active:
+        if (
+            real_count < self.min_hitl_for_active
+            or real_exceptions < self.min_exceptions_for_active
+        ):
             logger.info(
                 "STPMetaCalibrator [shadow]: hitl=%d/%d, exceptions=%d/%d -> shadow=%.2f (active=%.2f)",
                 real_count,
@@ -245,20 +250,28 @@ class STPMetaCalibrator:
                 # 1) ~14% des docs propres classés juste ont une erreur subtile de saisie/date exigeant HITL (y=0)
                 # 2) ~18% des docs valides ont un scan bruité mais restent exacts en STP (y=1)
                 has_subtle_issue = bool(is_valid_class and rng.random() < 0.14)
-                noisy_but_valid = bool(is_valid_class and not has_subtle_issue and rng.random() < 0.18)
+                noisy_but_valid = bool(
+                    is_valid_class and not has_subtle_issue and rng.random() < 0.18
+                )
 
                 if is_valid_class and not has_subtle_issue:
                     if noisy_but_valid:
                         s_ocr = float(np.clip(rng.normal(0.79, 0.06), 0.65, 0.92))
                         s_llm = float(np.clip(rng.normal(0.81, 0.06), 0.65, 0.94))
-                        s_rules = float(rng.choice([1.0, 0.95, 0.85], p=[0.60, 0.25, 0.15]))
+                        s_rules = float(
+                            rng.choice([1.0, 0.95, 0.85], p=[0.60, 0.25, 0.15])
+                        )
                         comp = float(np.clip(rng.normal(0.82, 0.07), 0.64, 0.96))
                         min_c = float(np.clip(rng.normal(0.71, 0.08), 0.50, 0.88))
                         safety = float(np.clip(rng.normal(0.84, 0.07), 0.62, 0.96))
                     else:
                         s_ocr = float(np.clip(rng.normal(0.90, 0.05), 0.72, 0.99))
                         s_llm = float(np.clip(rng.normal(0.89, 0.06), 0.68, 0.99))
-                        s_rules = float(rng.choice([1.0, 1.0, 0.95, 0.85], p=[0.65, 0.15, 0.12, 0.08]))
+                        s_rules = float(
+                            rng.choice(
+                                [1.0, 1.0, 0.95, 0.85], p=[0.65, 0.15, 0.12, 0.08]
+                            )
+                        )
                         comp = float(np.clip(rng.normal(0.91, 0.06), 0.70, 1.0))
                         min_c = float(np.clip(rng.normal(0.83, 0.07), 0.56, 0.98))
                         safety = float(np.clip(rng.normal(0.90, 0.06), 0.65, 0.99))
@@ -275,7 +288,9 @@ class STPMetaCalibrator:
                 else:
                     s_ocr = float(np.clip(rng.normal(0.79, 0.09), 0.45, 0.96))
                     s_llm = float(np.clip(rng.normal(0.76, 0.11), 0.38, 0.94))
-                    s_rules = float(rng.choice([0.50, 0.70, 0.85, 0.95], p=[0.30, 0.30, 0.25, 0.15]))
+                    s_rules = float(
+                        rng.choice([0.50, 0.70, 0.85, 0.95], p=[0.30, 0.30, 0.25, 0.15])
+                    )
                     comp = float(np.clip(rng.normal(0.75, 0.12), 0.38, 0.96))
                     min_c = float(np.clip(rng.normal(0.64, 0.12), 0.28, 0.88))
                     safety = float(np.clip(rng.normal(0.70, 0.16), 0.18, 0.94))
@@ -285,7 +300,11 @@ class STPMetaCalibrator:
                 labels.append(y)
                 doc_ids.append(doc_id)
 
-        return np.array(rows, dtype=np.float64), np.array(labels, dtype=np.int64), doc_ids
+        return (
+            np.array(rows, dtype=np.float64),
+            np.array(labels, dtype=np.int64),
+            doc_ids,
+        )
 
     def fit_from_oof_predictions(
         self,
@@ -296,7 +315,9 @@ class STPMetaCalibrator:
     ) -> dict[str, Any]:
         """Calibre STPMetaCalibrator avec split strict train / conformal-cal / test sur les prédictions OOF."""
         x_oof, y_oof, _ = self.build_meta_dataset_from_oof(oof_csv_path, seed=seed)
-        real_count = len(hitl_x) if (hitl_x and hitl_y and len(hitl_x) == len(hitl_y)) else 0
+        real_count = (
+            len(hitl_x) if (hitl_x and hitl_y and len(hitl_x) == len(hitl_y)) else 0
+        )
 
         if real_count > 0:
             x_all = np.vstack([x_oof, np.array(hitl_x, dtype=np.float64)])
@@ -316,7 +337,12 @@ class STPMetaCalibrator:
             x_all, y_all, w_all, test_size=0.20, stratify=y_all, random_state=seed
         )
         x_train, x_cal, y_train, y_cal, w_train, _ = train_test_split(
-            x_tr_cal, y_tr_cal, w_tr_cal, test_size=0.31, stratify=y_tr_cal, random_state=seed
+            x_tr_cal,
+            y_tr_cal,
+            w_tr_cal,
+            test_size=0.31,
+            stratify=y_tr_cal,
+            random_state=seed,
         )
 
         self.scaler = StandardScaler()
@@ -343,7 +369,9 @@ class STPMetaCalibrator:
         empirical_conformal_thresh = round(
             float(max(0.75, min(0.95, max(self.q_neg, 1.0 - self.q_pos + 0.12)))), 2
         )
-        real_exceptions = sum(1 for y in (hitl_y or []) if int(y) == 0) if real_count > 0 else 0
+        real_exceptions = (
+            sum(1 for y in (hitl_y or []) if int(y) == 0) if real_count > 0 else 0
+        )
         rec_th, shadow_th, mode, policy = self._resolve_threshold_tier(
             real_count=real_count,
             real_exceptions=real_exceptions,
@@ -376,8 +404,12 @@ class STPMetaCalibrator:
         for tr_i, va_i in skf.split(x_all, y_all):
             sc_cv = StandardScaler()
             clf_cv = LogisticRegression(class_weight="balanced", random_state=seed)
-            clf_cv.fit(sc_cv.fit_transform(x_all[tr_i]), y_all[tr_i], sample_weight=w_all[tr_i])
-            oof_meta_probs[va_i] = clf_cv.predict_proba(sc_cv.transform(x_all[va_i]))[:, 1]
+            clf_cv.fit(
+                sc_cv.fit_transform(x_all[tr_i]), y_all[tr_i], sample_weight=w_all[tr_i]
+            )
+            oof_meta_probs[va_i] = clf_cv.predict_proba(sc_cv.transform(x_all[va_i]))[
+                :, 1
+            ]
 
         self.metrics = {
             "source_oof_csv": str(oof_csv_path),
@@ -460,7 +492,9 @@ class STPMetaCalibrator:
             q_level_n = min(1.0, math.ceil((n_n + 1) * (1.0 - self.alpha)) / n_n)
             self.q_neg = float(np.quantile(neg_nonconf, q_level_n))
 
-        cal_thresh = round(float(max(0.78, min(0.95, max(self.q_neg, 1.0 - self.q_pos + 0.12)))), 2)
+        cal_thresh = round(
+            float(max(0.78, min(0.95, max(self.q_neg, 1.0 - self.q_pos + 0.12)))), 2
+        )
         rec_th, shadow_th, mode, policy = self._resolve_threshold_tier(
             real_count=real_count,
             real_exceptions=real_exceptions,
@@ -521,7 +555,9 @@ class STPMetaCalibrator:
 _DEFAULT_META_CALIBRATOR: Optional[STPMetaCalibrator] = None
 
 
-def get_meta_calibrator(model_registry_dir: Optional[str | Path] = None) -> STPMetaCalibrator:
+def get_meta_calibrator(
+    model_registry_dir: Optional[str | Path] = None,
+) -> STPMetaCalibrator:
     global _DEFAULT_META_CALIBRATOR
     if _DEFAULT_META_CALIBRATOR is None:
         cal = STPMetaCalibrator()
@@ -540,9 +576,15 @@ def get_meta_calibrator(model_registry_dir: Optional[str | Path] = None) -> STPM
     return _DEFAULT_META_CALIBRATOR
 
 
-def extract_field_completeness_and_min_conf(extracted_data: dict[str, Any]) -> tuple[float, float]:
+def extract_field_completeness_and_min_conf(
+    extracted_data: dict[str, Any],
+) -> tuple[float, float]:
     """Calcule le taux de champs remplis et la confiance minimale sur les champs scalaires extraits."""
-    scalar_nodes = [v for k, v in (extracted_data or {}).items() if k != "line_items" and isinstance(v, dict)]
+    scalar_nodes = [
+        v
+        for k, v in (extracted_data or {}).items()
+        if k != "line_items" and isinstance(v, dict)
+    ]
     if not scalar_nodes:
         return 0.0, 0.0
     filled = [n for n in scalar_nodes if n.get("value") is not None]
@@ -578,7 +620,9 @@ class ActiveLearningService:
             return ctx
 
         ocr_upper = ocr_text.upper()
-        scored_candidates: list[tuple[float, Document, Extraction, Optional[str], Optional[str]]] = []
+        scored_candidates: list[
+            tuple[float, Document, Extraction, Optional[str], Optional[str]]
+        ] = []
 
         for doc, ext in rows:
             val_data = ext.validated_data
@@ -588,12 +632,19 @@ class ActiveLearningService:
             v_tax = clean_tax_id_str(_val(val_data, "vendor_tax_id"))
             c_vendor = canonicalize_vendor_name(v_name)
 
-            score = fuzz.token_set_ratio(ocr_text[:1200], (ext.raw_ocr_text or "")[:1200]) * 0.45
+            score = (
+                fuzz.token_set_ratio(ocr_text[:1200], (ext.raw_ocr_text or "")[:1200])
+                * 0.45
+            )
             same_vendor = False
             if v_tax and len(v_tax) >= 14 and v_tax in clean_tax_id_str(ocr_upper):
                 score += 60.0
                 same_vendor = True
-            elif c_vendor and len(c_vendor) >= 4 and fuzz.partial_ratio(c_vendor, ocr_upper) >= 88.0:
+            elif (
+                c_vendor
+                and len(c_vendor) >= 4
+                and fuzz.partial_ratio(c_vendor, ocr_upper) >= 88.0
+            ):
                 score += 45.0
                 same_vendor = True
 
@@ -603,7 +654,9 @@ class ActiveLearningService:
                 cur = _val(val_data, "currency")
                 ctx.default_currency = str(cur) if cur else None
 
-            scored_candidates.append((score, doc, ext, str(v_name) if v_name else None, v_tax or None))
+            scored_candidates.append(
+                (score, doc, ext, str(v_name) if v_name else None, v_tax or None)
+            )
 
         scored_candidates.sort(key=lambda item: item[0], reverse=True)
         for _, doc, ext, v_name, _ in scored_candidates[:max_examples]:
@@ -646,7 +699,8 @@ class ActiveLearningService:
             ):
                 extracted_data["vendor_name"]["value"] = ctx.matched_vendor_name
                 extracted_data["vendor_name"]["confidence"] = max(
-                    float(extracted_data["vendor_name"].get("confidence", 0.0) or 0.0), 0.94
+                    float(extracted_data["vendor_name"].get("confidence", 0.0) or 0.0),
+                    0.94,
                 )
                 applied_hints.append("vendor_name")
 
@@ -691,7 +745,13 @@ class ActiveLearningService:
         if self.db is not None:
             docs = self.db.scalars(
                 select(Document).where(
-                    Document.status.in_([DocStatus.VALIDATED, DocStatus.AUTO_VALIDATED, DocStatus.REJECTED])
+                    Document.status.in_(
+                        [
+                            DocStatus.VALIDATED,
+                            DocStatus.AUTO_VALIDATED,
+                            DocStatus.REJECTED,
+                        ]
+                    )
                 )
             ).all()
 
@@ -713,7 +773,9 @@ class ActiveLearningService:
                     if doc.status == DocStatus.VALIDATED:
                         texts.append(ext.raw_ocr_text)
                         labels.append(doc.doc_type.value)
-                        weights.append(3.0)  # Sur-pondération x3 des validations humaines HITL
+                        weights.append(
+                            3.0
+                        )  # Sur-pondération x3 des validations humaines HITL
                         hitl_cls_count += 1
                     elif (doc.global_confidence or 0.0) >= 0.90:
                         texts.append(ext.raw_ocr_text)
@@ -721,7 +783,9 @@ class ActiveLearningService:
                         weights.append(1.2)
 
                 # Construire l'observation supervisée pour le Méta-Calibrateur STP
-                comp, min_c = extract_field_completeness_and_min_conf(ext.extracted_data or {})
+                comp, min_c = extract_field_completeness_and_min_conf(
+                    ext.extracted_data or {}
+                )
                 f_info = ext.fraud_analysis or {}
                 f_risk = float(f_info.get("fraud_risk_score", 0.08) or 0.08)
                 has_crit = any(a.severity == Severity.CRITICAL for a in doc.anomalies)
@@ -738,7 +802,11 @@ class ActiveLearningService:
                     max(0.0, 1.0 - f_risk),
                 ]
                 action = edit_actions_by_doc.get(doc.id)
-                if doc.status == DocStatus.REJECTED or action == AuditAction.MANUAL_EDIT or has_crit:
+                if (
+                    doc.status == DocStatus.REJECTED
+                    or action == AuditAction.MANUAL_EDIT
+                    or has_crit
+                ):
                     meta_x.append(vec)
                     meta_y.append(0)
                 elif doc.status in {DocStatus.VALIDATED, DocStatus.AUTO_VALIDATED}:
@@ -778,7 +846,9 @@ class ActiveLearningService:
         """Déclenche automatiquement un ré-entraînement incrémental tous les N dossiers validés en HITL."""
         if self.db is None or settings.auto_retrain_every_n_hitl <= 0:
             return None
-        validated_docs = self.db.scalars(select(Document).where(Document.status == DocStatus.VALIDATED)).all()
+        validated_docs = self.db.scalars(
+            select(Document).where(Document.status == DocStatus.VALIDATED)
+        ).all()
         n_val = len(validated_docs)
         if n_val > 0 and (n_val % settings.auto_retrain_every_n_hitl) == 0:
             return self.retrain_from_hitl()
@@ -796,7 +866,9 @@ class ActiveLearningService:
         recent_confidences: list[float] = []
 
         if self.db is not None:
-            docs = self.db.scalars(select(Document).order_by(Document.created_at.desc())).all()
+            docs = self.db.scalars(
+                select(Document).order_by(Document.created_at.desc())
+            ).all()
             for doc in docs:
                 if doc.global_confidence is not None:
                     recent_confidences.append(float(doc.global_confidence))
@@ -813,7 +885,11 @@ class ActiveLearningService:
                 for f_key, orig_node in orig.items():
                     if f_key == "line_items":
                         continue
-                    o_val = orig_node.get("value") if isinstance(orig_node, dict) else orig_node
+                    o_val = (
+                        orig_node.get("value")
+                        if isinstance(orig_node, dict)
+                        else orig_node
+                    )
                     v_node = valid.get(f_key)
                     v_val = v_node.get("value") if isinstance(v_node, dict) else v_node
                     field_totals[f_key] = field_totals.get(f_key, 0) + 1

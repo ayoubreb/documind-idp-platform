@@ -3,8 +3,8 @@
 import csv
 import json
 import logging
-from pathlib import Path
 import random
+from pathlib import Path
 
 import pytest
 
@@ -69,7 +69,9 @@ def test_stp_calibrator_three_tiers_heuristic_shadow_and_active(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     oof_csv = _ensure_oof_csv(tmp_path)
-    cal = STPMetaCalibrator(alpha=0.10, min_hitl_for_active=60, min_exceptions_for_active=10)
+    cal = STPMetaCalibrator(
+        alpha=0.10, min_hitl_for_active=60, min_exceptions_for_active=10
+    )
 
     # Palier 1 : 0 HITL (< 20) -> heuristique 0.85 seule
     m_oof = cal.fit_from_oof_predictions(oof_csv, seed=42)
@@ -120,7 +122,9 @@ def test_stp_calibrator_three_tiers_heuristic_shadow_and_active(
     assert 0.75 <= m_active["recommended_stp_threshold"] <= 0.95
 
 
-def test_fraud_ml_engine_3000_temporal_split_and_recall_at_fpr_5pct(tmp_path: Path) -> None:
+def test_fraud_ml_engine_3000_temporal_split_and_recall_at_fpr_5pct(
+    tmp_path: Path,
+) -> None:
     engine = _HybridFraudEngine(seed=42)
 
     assert engine.created_at is not None and len(engine.created_at) == 3000
@@ -148,7 +152,9 @@ def test_fraud_ml_engine_3000_temporal_split_and_recall_at_fpr_5pct(tmp_path: Pa
         w.writeheader()
         for i in range(60):
             is_f = 1 if i % 10 == 0 else 0
-            row = {name: (0.05 if not is_f else 0.75) for name, _ in FRAUD_FEATURE_SPECS}
+            row = {
+                name: (0.05 if not is_f else 0.75) for name, _ in FRAUD_FEATURE_SPECS
+            }
             row["amount_ratio_vs_ref"] = 1.0 + (0.03 * (i % 4)) if not is_f else 1.85
             row["po_overrun_pct"] = 0.5 if not is_f else 28.0
             row["is_fraud"] = is_f
@@ -159,7 +165,9 @@ def test_fraud_ml_engine_3000_temporal_split_and_recall_at_fpr_5pct(tmp_path: Pa
     x_ext, y_ext, ts_ext = load_tabular_fraud_csv(ext_csv)
     assert x_ext.shape == (60, 8)
     assert ts_ext is not None and len(ts_ext) == 60
-    ext_engine = _HybridFraudEngine(x_data=x_ext, y_data=y_ext, created_at=ts_ext, seed=42)
+    ext_engine = _HybridFraudEngine(
+        x_data=x_ext, y_data=y_ext, created_at=ts_ext, seed=42
+    )
     assert ext_engine.temporal_metrics["recall_at_fpr_5pct"] >= 0.80
 
 
@@ -179,10 +187,15 @@ def test_stage2_calibration_runner_end_to_end(tmp_path: Path) -> None:
     parsed = json.loads(rep_file.read_text(encoding="utf-8"))
     assert parsed["fraud_evaluation"]["shap_max_additivity_error"] < 1e-5
     assert "recall_at_fpr_5pct" in parsed["fraud_evaluation"]["temporal_split_metrics"]
-    assert parsed["stp_calibration"]["oof_samples"] == rep["stp_calibration"]["oof_samples"]
+    assert (
+        parsed["stp_calibration"]["oof_samples"]
+        == rep["stp_calibration"]["oof_samples"]
+    )
 
 
-def test_validate_safe_path_blocks_traversal_and_allows_tmp_and_cwd(tmp_path: Path) -> None:
+def test_validate_safe_path_blocks_traversal_and_allows_tmp_and_cwd(
+    tmp_path: Path,
+) -> None:
     safe_tmp = _validate_safe_path(tmp_path / "subdir" / "model.pkl")
     assert safe_tmp.name == "model.pkl"
 
@@ -190,4 +203,6 @@ def test_validate_safe_path_blocks_traversal_and_allows_tmp_and_cwd(tmp_path: Pa
         _validate_safe_path("../outside_secret.pkl")
 
     with pytest.raises(ValueError, match="hors des racines"):
-        _validate_safe_path(tmp_path / "ok.pkl", allowed_roots=[Path.cwd() / "nonexistent_root_xyz"])
+        _validate_safe_path(
+            tmp_path / "ok.pkl", allowed_roots=[Path.cwd() / "nonexistent_root_xyz"]
+        )

@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 
-# Python / Virtualenvs / Caches
+# Python / Virtualenvs / Caches / Test & Coverage Reports
 __pycache__/
 *.py[cod]
 *$py.class
@@ -13,31 +13,34 @@ venv/
 .ruff_cache/
 .coverage
 coverage.xml
+pytest-report.xml
 htmlcov/
 .ipynb_checkpoints/
 *.egg-info/
 
-# Runtime storage, local databases & trained model registry
+# Runtime storage, MLflow, JMeter & Release artifacts
 uploads/
 models_registry/
+mlruns/
+mlartifacts/
+mlflow.db
+results.jtl
+jmeter-report/
+api.log
+release/
 *.db
 *.sqlite
 *.sqlite3
 *.log
 
-# Excluded documents, data & synthetic dataset generator
+# Excluded documents & raw datasets (keep dataset Python scripts & CI OCR snapshot)
 Cahier_des_Charges_Technique_DocuMind_AI-v2.docx
 *.docx
 data/
-datasets/
-datasets/generated/
-datasets/pdfs/
-datasets/ocr_texts/
-datasets/hf_french_invoices/
-datasets/smoke_150/
-datasets/*.csv
-datasets/*.json
+datasets/*
+!datasets/*.py
 datasets/generate_synthetic_docs.py
+!datasets/ci_ocr_snapshot.jsonl
 .hf_cache/
 
 # IDE / OS

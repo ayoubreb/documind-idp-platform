@@ -34,7 +34,9 @@ class OCRResult:
     engine_name: str = "unknown"
 
 
-def sort_blocks_topologically(blocks: list[OCRBlock], y_tolerance: float = 14.0) -> list[OCRBlock]:
+def sort_blocks_topologically(
+    blocks: list[OCRBlock], y_tolerance: float = 14.0
+) -> list[OCRBlock]:
     """Trie les blocs OCR dans l'ordre de lecture (ligne par ligne avec tolérance verticale Δy)."""
     if not blocks:
         return []
@@ -56,7 +58,9 @@ def sort_blocks_topologically(blocks: list[OCRBlock], y_tolerance: float = 14.0)
     return [blk for line in lines for blk in line]
 
 
-def assemble_lines_from_blocks(blocks: list[OCRBlock], y_tolerance: float = 14.0) -> str:
+def assemble_lines_from_blocks(
+    blocks: list[OCRBlock], y_tolerance: float = 14.0
+) -> str:
     """Reconstitue le texte structuré ligne par ligne à partir des blocs triés."""
     if not blocks:
         return ""
@@ -82,7 +86,9 @@ class OCREngine(ABC):
     engine_name: str = "abstract"
 
     @abstractmethod
-    def extract(self, images: list[np.ndarray], file_path: Optional[str | Path] = None) -> OCRResult:
+    def extract(
+        self, images: list[np.ndarray], file_path: Optional[str | Path] = None
+    ) -> OCRResult:
         """Extrait le texte, les boîtes englobantes et la confiance moyenne S_OCR dans [0, 1]."""
 
 
@@ -95,14 +101,20 @@ class TesseractWrapper(OCREngine):
         self.lang = lang
         self.config = config
 
-    def _run_pytesseract_on_page(self, img: np.ndarray, y_offset: float, page_idx: int = 0) -> list[OCRBlock]:
+    def _run_pytesseract_on_page(
+        self, img: np.ndarray, y_offset: float, page_idx: int = 0
+    ) -> list[OCRBlock]:
         import pytesseract
         from pytesseract import Output
 
         try:
-            data = pytesseract.image_to_data(img, lang=self.lang, config=self.config, output_type=Output.DICT)
+            data = pytesseract.image_to_data(
+                img, lang=self.lang, config=self.config, output_type=Output.DICT
+            )
         except pytesseract.TesseractError:
-            data = pytesseract.image_to_data(img, lang="eng", config=self.config, output_type=Output.DICT)
+            data = pytesseract.image_to_data(
+                img, lang="eng", config=self.config, output_type=Output.DICT
+            )
 
         img_h = max(1.0, float(img.shape[0]))
         img_w = max(1.0, float(img.shape[1]))
@@ -136,13 +148,17 @@ class TesseractWrapper(OCREngine):
             )
         return blocks
 
-    def extract(self, images: list[np.ndarray], file_path: Optional[str | Path] = None) -> OCRResult:
+    def extract(
+        self, images: list[np.ndarray], file_path: Optional[str | Path] = None
+    ) -> OCRResult:
         all_blocks: list[OCRBlock] = []
         y_offset = 0.0
 
         try:
             for page_idx, img in enumerate(images):
-                page_blocks = self._run_pytesseract_on_page(img, y_offset=y_offset, page_idx=page_idx)
+                page_blocks = self._run_pytesseract_on_page(
+                    img, y_offset=y_offset, page_idx=page_idx
+                )
                 all_blocks.extend(page_blocks)
                 y_offset += float(img.shape[0]) + 100.0
         except Exception:
@@ -169,7 +185,9 @@ class TesseractWrapper(OCREngine):
                     )
                 native_text = extract_embedded_pdf_text(file_path)
                 if native_text:
-                    lines = [ln.strip() for ln in native_text.splitlines() if ln.strip()]
+                    lines = [
+                        ln.strip() for ln in native_text.splitlines() if ln.strip()
+                    ]
                     n_lines = max(1, len(lines))
                     fallback_blocks = [
                         OCRBlock(
@@ -192,12 +210,19 @@ class TesseractWrapper(OCREngine):
                         mean_confidence=0.96,
                         engine_name="pymupdf-fallback",
                     )
-            return OCRResult(full_text="", blocks=[], mean_confidence=0.0, engine_name=self.engine_name)
+            return OCRResult(
+                full_text="",
+                blocks=[],
+                mean_confidence=0.0,
+                engine_name=self.engine_name,
+            )
 
         sorted_blocks = sort_blocks_topologically(all_blocks)
         full_text = assemble_lines_from_blocks(sorted_blocks)
         mean_conf = (
-            float(sum(b.confidence for b in sorted_blocks) / len(sorted_blocks)) if sorted_blocks else 0.0
+            float(sum(b.confidence for b in sorted_blocks) / len(sorted_blocks))
+            if sorted_blocks
+            else 0.0
         )
         return OCRResult(
             full_text=full_text,
@@ -224,7 +249,9 @@ class PaddleOCRWrapper(OCREngine):
             self._ocr = PaddleOCR(use_angle_cls=True, lang=self.lang, show_log=False)
         return self._ocr
 
-    def extract(self, images: list[np.ndarray], file_path: Optional[str | Path] = None) -> OCRResult:
+    def extract(
+        self, images: list[np.ndarray], file_path: Optional[str | Path] = None
+    ) -> OCRResult:
         try:
             ocr = self._get_client()
         except ImportError:
@@ -272,7 +299,9 @@ class PaddleOCRWrapper(OCREngine):
         sorted_blocks = sort_blocks_topologically(all_blocks)
         full_text = assemble_lines_from_blocks(sorted_blocks)
         mean_conf = (
-            float(sum(b.confidence for b in sorted_blocks) / len(sorted_blocks)) if sorted_blocks else 0.0
+            float(sum(b.confidence for b in sorted_blocks) / len(sorted_blocks))
+            if sorted_blocks
+            else 0.0
         )
         return OCRResult(
             full_text=full_text,

@@ -1,8 +1,8 @@
 """Fixtures pytest partagées : base SQLite isolée en mémoire, seeding RBAC/PO et TestClient FastAPI."""
 
+import sys
 from collections.abc import Generator
 from pathlib import Path
-import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_ROOT = REPO_ROOT / "backend"
@@ -17,9 +17,9 @@ from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from ai_pipeline.classifier import set_default_classifier  # noqa: E402
-from app.core.seed import seed_database  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.database import Base, get_db  # noqa: E402
+from app.core.seed import seed_database  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -36,7 +36,9 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    TestingSessionLocal = sessionmaker(bind=test_engine, autocommit=False, autoflush=False, class_=Session)
+    TestingSessionLocal = sessionmaker(
+        bind=test_engine, autocommit=False, autoflush=False, class_=Session
+    )
     Base.metadata.create_all(bind=test_engine)
 
     with TestingSessionLocal() as session:

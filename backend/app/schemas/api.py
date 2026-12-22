@@ -219,3 +219,18 @@ class RAGQueryResponse(BaseModel):
     embedding_model: str
     generation_mode: str
     applied_filters: dict[str, Any]
+
+
+class QuickClassifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(..., min_length=3, max_length=50000)
+    vendor_ice: Optional[str] = Field(default=None, max_length=32)
+
+
+class QuickClassifyResponse(BaseModel):
+    classe: str
+    confidence: float
+    stp_decision: Literal["STP", "HITL"]
+    vendor_ice: Optional[str] = None
+    model_version: str

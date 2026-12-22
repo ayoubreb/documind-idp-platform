@@ -3,7 +3,6 @@
 import httpx
 import pandas as pd
 import streamlit as st
-
 from api_client import require_authenticated_client
 from ui import page_header, section_title, sidebar_profile
 
@@ -29,7 +28,9 @@ if role in {"ANALYST", "ADMIN"}:
         with col_cfg1:
             ocr_choice = st.selectbox("Moteur OCR", ["tesseract", "paddle"], index=0)
         with col_cfg2:
-            llm_choice = st.selectbox("Extracteur structuré", ["ollama", "gemini", "regex"], index=0)
+            llm_choice = st.selectbox(
+                "Extracteur structuré", ["ollama", "gemini", "regex"], index=0
+            )
         with col_cfg3:
             vlm_choice = st.checkbox(
                 "Vision multimodale (VLM)",
@@ -52,7 +53,9 @@ if role in {"ANALYST", "ADMIN"}:
             accept_multiple_files=True,
         )
 
-        if uploaded_files and st.button("Envoyer et analyser", type="primary", use_container_width=True):
+        if uploaded_files and st.button(
+            "Envoyer et analyser", type="primary", use_container_width=True
+        ):
             for up in uploaded_files:
                 raw = up.getvalue()
                 mime = up.type or "application/octet-stream"
@@ -88,7 +91,9 @@ if role in {"ANALYST", "ADMIN"}:
 
                 resp = client.upload_document(up.name, raw, mime)
                 if resp.status_code == 409:
-                    st.warning(f"**{up.name}** rejeté (HTTP 409) : {resp.json().get('detail')}")
+                    st.warning(
+                        f"**{up.name}** rejeté (HTTP 409) : {resp.json().get('detail')}"
+                    )
                     continue
                 if not resp.is_success:
                     st.error(f"**{up.name}** — erreur {resp.status_code} : {resp.text}")
@@ -112,7 +117,9 @@ if role in {"ANALYST", "ADMIN"}:
                             if proc["status"] == "AUTO_VALIDATED"
                             else "HITL · NEEDS_REVIEW"
                         )
-                        n_lines = len((proc.get("extracted_data") or {}).get("line_items") or [])
+                        n_lines = len(
+                            (proc.get("extracted_data") or {}).get("line_items") or []
+                        )
                         lines_tag = f" · Lignes : **{n_lines}**" if n_lines else ""
                         st.info(
                             f"**{up.name}** → `{proc['doc_type']}` · "
@@ -128,7 +135,9 @@ if role in {"ANALYST", "ADMIN"}:
                     except httpx.HTTPError as exc:
                         st.error(f"Erreur pipeline sur **{up.name}** : {exc}")
 else:
-    st.info("Profil **AUDITOR** en lecture seule : le dépôt de documents est désactivé.")
+    st.info(
+        "Profil **AUDITOR** en lecture seule : le dépôt de documents est désactivé."
+    )
 
 section_title("File de traitement", "Filtres multi-critères")
 
@@ -144,14 +153,22 @@ with f_col2:
         ["TOUTES", "FACTURE", "BON_COMMANDE", "RIB", "ATTESTATION", "AUTRE"],
     )
 with f_col3:
-    anom_opt = st.selectbox("Anomalies actives", ["TOUS", "Avec anomalies", "Sans anomalie"])
+    anom_opt = st.selectbox(
+        "Anomalies actives", ["TOUS", "Avec anomalies", "Sans anomalie"]
+    )
 with f_col4:
-    vendor_query = st.text_input("Fournisseur / fichier", placeholder="Ex. ATLAS LOGISTIQUE")
+    vendor_query = st.text_input(
+        "Fournisseur / fichier", placeholder="Ex. ATLAS LOGISTIQUE"
+    )
 
 listing = client.list_documents(
     status=None if status_opt == "TOUS" else status_opt,
     doc_type=None if type_opt == "TOUTES" else type_opt,
-    has_anomaly=(True if anom_opt == "Avec anomalies" else (False if anom_opt == "Sans anomalie" else None)),
+    has_anomaly=(
+        True
+        if anom_opt == "Avec anomalies"
+        else (False if anom_opt == "Sans anomalie" else None)
+    ),
     vendor=vendor_query or None,
     limit=100,
 )
@@ -184,10 +201,14 @@ else:
     with sel_col1:
         options = {
             f"{it['filename']} — {it['status']} "
-            f"(S={it['global_confidence'] or 0:.2f}, Anomalies={it['anomaly_count']})": it["id"]
+            f"(S={it['global_confidence'] or 0:.2f}, Anomalies={it['anomaly_count']})": it[
+                "id"
+            ]
             for it in items
         }
-        chosen_label = st.selectbox("Dossier à ouvrir dans le poste HITL", list(options.keys()))
+        chosen_label = st.selectbox(
+            "Dossier à ouvrir dans le poste HITL", list(options.keys())
+        )
     with sel_col2:
         st.write("")
         st.write("")

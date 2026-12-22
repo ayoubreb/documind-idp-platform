@@ -1,8 +1,8 @@
 """Découpage intelligent page par page de liasses PDF multi-documents (Page-Level Document Splitting)."""
 
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
-import re
 from typing import Any, Optional
 
 from ai_pipeline.classifier import DocumentClassifier, get_default_classifier
@@ -119,10 +119,14 @@ def split_pdf_bundle(
         stem = re.sub(r"[^A-Za-z0-9_\-]+", "_", src_path.stem).strip("_") or "bundle"
         segments: list[SplitSegment] = []
 
-        for seg_idx, (s_page, e_page, d_type, confs, _) in enumerate(raw_groups, start=1):
+        for seg_idx, (s_page, e_page, d_type, confs, _) in enumerate(
+            raw_groups, start=1
+        ):
             sub_doc = fitz.open()
             sub_doc.insert_pdf(doc, from_page=s_page, to_page=e_page)
-            out_name = f"{stem}_part{seg_idx:02d}_{d_type}_p{s_page + 1}-{e_page + 1}.pdf"
+            out_name = (
+                f"{stem}_part{seg_idx:02d}_{d_type}_p{s_page + 1}-{e_page + 1}.pdf"
+            )
             out_file = out_dir / out_name
             sub_doc.save(out_file)
             sub_doc.close()

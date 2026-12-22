@@ -2,9 +2,15 @@
 
 import httpx
 import streamlit as st
-
 from api_client import API_BASE_URL, DocuMindAPIClient
-from ui import apply_theme, login_brand_panel, module_cards, page_header, section_title, sidebar_profile
+from ui import (
+    apply_theme,
+    login_brand_panel,
+    module_cards,
+    page_header,
+    section_title,
+    sidebar_profile,
+)
 
 st.set_page_config(
     page_title="DocuMind — Conformité Achats",
@@ -35,7 +41,9 @@ if not st.session_state.get("jwt_token"):
             unsafe_allow_html=True,
         )
         with st.form("login_form", clear_on_submit=False):
-            email = st.text_input("Adresse e-mail", placeholder="analyste@entreprise.ma")
+            email = st.text_input(
+                "Adresse e-mail", placeholder="analyste@entreprise.ma"
+            )
             password = st.text_input("Mot de passe", type="password")
             submitted = st.form_submit_button(
                 "Entrer dans la plateforme", use_container_width=True, type="primary"
@@ -51,7 +59,9 @@ if not st.session_state.get("jwt_token"):
                 st.session_state["user_profile"] = authed.get_me()
                 st.rerun()
             except httpx.HTTPStatusError as exc:
-                st.error(f"Authentification refusée ({exc.response.status_code}). Vérifiez vos identifiants.")
+                st.error(
+                    f"Authentification refusée ({exc.response.status_code}). Vérifiez vos identifiants."
+                )
             except httpx.RequestError as exc:
                 st.error(f"API injoignable ({API_BASE_URL}) : {exc}")
 else:

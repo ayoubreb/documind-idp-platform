@@ -1,12 +1,12 @@
 """Étape 4 du pipeline IA : Passerelle VLM/LLM multimodale (Gemini Vision / Ollama VLM) & Extraction tabulaire."""
 
-from abc import ABC, abstractmethod
 import base64
+import json
+import re
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-import json
-import re
 from typing import Any, Optional, Type
 
 import httpx
@@ -65,7 +65,9 @@ class LLMProvider(ABC):
 class GeminiLLMProvider(LLMProvider):
     """Passerelle Google Gemini Multimodale (gemini-2.5-flash Vision + Texte) à temperature=0.0."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash", timeout: float = 35.0) -> None:
+    def __init__(
+        self, api_key: str, model: str = "gemini-2.5-flash", timeout: float = 35.0
+    ) -> None:
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
@@ -81,7 +83,10 @@ class GeminiLLMProvider(LLMProvider):
         if not self.api_key:
             raise RuntimeError("GEMINI_API_KEY non configurée.")
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/" f"{self.model}:generateContent"
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self.model}:generateContent"
+        )
         prompt_with_schema = (
             f"{user_prompt}\n\nSchéma JSON strict attendu :\n"
             f"{json.dumps(json_schema, ensure_ascii=False)}"
@@ -159,7 +164,9 @@ class OllamaLLMProvider(LLMProvider):
                 user_msg,
             ],
         }
-        client_timeout = httpx.Timeout(connect=4.0, read=self.timeout, write=10.0, pool=4.0)
+        client_timeout = httpx.Timeout(
+            connect=4.0, read=self.timeout, write=10.0, pool=4.0
+        )
         with httpx.Client(timeout=client_timeout) as client:
             resp = client.post(url, json=payload)
             resp.raise_for_status()
@@ -354,7 +361,9 @@ class RegexSpacyExtractor:
             text,
         )
         iss_raw, iss_q = self._find(
-            r"(?:Date(?:[ \t]{1,4}d['’ ]?[ée]mission|[ \t]{1,4}facture)?)" + sep + date_pat,
+            r"(?:Date(?:[ \t]{1,4}d['’ ]?[ée]mission|[ \t]{1,4}facture)?)"
+            + sep
+            + date_pat,
             text,
         )
         due_raw, due_q = self._find(
@@ -370,14 +379,18 @@ class RegexSpacyExtractor:
             text,
         )
         ht_raw, ht_q = self._find(
-            r"^[ \t]{0,8}(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT|Base[ \t]{1,4}HT)" + sep + amt,
+            r"^[ \t]{0,8}(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT|Base[ \t]{1,4}HT)"
+            + sep
+            + amt,
             text,
             flags=re.IGNORECASE | re.MULTILINE,
         )
         if not ht_raw:
             ht_matches = list(
                 re.finditer(
-                    r"(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT|Base[ \t]{1,4}HT)" + sep + amt,
+                    r"(?:Total[ \t]{1,4}HT|Montant[ \t]{1,4}HT|Base[ \t]{1,4}HT)"
+                    + sep
+                    + amt,
                     text,
                     re.IGNORECASE,
                 )
@@ -413,9 +426,15 @@ class RegexSpacyExtractor:
             "vendor_tax_id": _field(tax_id, tax_q),
             "po_reference": _field(po_ref, po_q),
             "amount_ht": _field(_normalize_amount(ht_raw) if ht_raw else None, ht_q),
-            "tva_rate": _field(_normalize_amount(tva_rate_raw) if tva_rate_raw else None, tva_rate_q),
-            "amount_tva": _field(_normalize_amount(tva_raw) if tva_raw else None, tva_q),
-            "amount_ttc": _field(_normalize_amount(ttc_raw) if ttc_raw else None, ttc_q),
+            "tva_rate": _field(
+                _normalize_amount(tva_rate_raw) if tva_rate_raw else None, tva_rate_q
+            ),
+            "amount_tva": _field(
+                _normalize_amount(tva_raw) if tva_raw else None, tva_q
+            ),
+            "amount_ttc": _field(
+                _normalize_amount(ttc_raw) if ttc_raw else None, ttc_q
+            ),
             "currency": _field(currency, cur_q),
             "iban": _field(iban, iban_q),
             "line_items": line_items,
@@ -434,7 +453,9 @@ class RegexSpacyExtractor:
             text,
         )
         iss_raw, iss_q = self._find(
-            r"(?:Date(?:[ \t]{1,4}de[ \t]{1,4}commande|[ \t]{1,4}d['’]émission)?)" + sep + date_pat,
+            r"(?:Date(?:[ \t]{1,4}de[ \t]{1,4}commande|[ \t]{1,4}d['’]émission)?)"
+            + sep
+            + date_pat,
             text,
         )
         del_raw, del_q = self._find(
@@ -446,7 +467,9 @@ class RegexSpacyExtractor:
         vendor, vendor_q = self._extract_vendor(text)
         tax_id, tax_q = self._extract_tax_id(text)
         buyer, buyer_q = self._find(
-            r"(?:Acheteur|Client|Donneur[ \t]{1,4}d['’]ordre)" + req_sep + r"([^\n\r]{1,120})",
+            r"(?:Acheteur|Client|Donneur[ \t]{1,4}d['’]ordre)"
+            + req_sep
+            + r"([^\n\r]{1,120})",
             text,
         )
         ht_raw, ht_q = self._find(
@@ -476,7 +499,9 @@ class RegexSpacyExtractor:
             text,
         )
         ttc_raw, ttc_q = self._find(
-            r"(?:Total[ \t]{1,4}(?:commande[ \t]{1,4})?TTC|Montant[ \t]{1,4}TTC)" + sep + amt,
+            r"(?:Total[ \t]{1,4}(?:commande[ \t]{1,4})?TTC|Montant[ \t]{1,4}TTC)"
+            + sep
+            + amt,
             text,
         )
         currency, cur_q = self._extract_currency(text)
@@ -484,14 +509,22 @@ class RegexSpacyExtractor:
         return {
             "po_number": _field(po_no, po_q),
             "issue_date": _field(_normalize_date(iss_raw) if iss_raw else None, iss_q),
-            "delivery_date": _field(_normalize_date(del_raw) if del_raw else None, del_q),
+            "delivery_date": _field(
+                _normalize_date(del_raw) if del_raw else None, del_q
+            ),
             "vendor_name": _field(vendor, vendor_q),
             "vendor_tax_id": _field(tax_id, tax_q),
             "buyer_name": _field(buyer, buyer_q),
             "amount_ht": _field(_normalize_amount(ht_raw) if ht_raw else None, ht_q),
-            "tva_rate": _field(_normalize_amount(tva_rate_raw) if tva_rate_raw else None, tva_rate_q),
-            "amount_tva": _field(_normalize_amount(tva_raw) if tva_raw else None, tva_q),
-            "amount_ttc": _field(_normalize_amount(ttc_raw) if ttc_raw else None, ttc_q),
+            "tva_rate": _field(
+                _normalize_amount(tva_rate_raw) if tva_rate_raw else None, tva_rate_q
+            ),
+            "amount_tva": _field(
+                _normalize_amount(tva_raw) if tva_raw else None, tva_q
+            ),
+            "amount_ttc": _field(
+                _normalize_amount(ttc_raw) if ttc_raw else None, ttc_q
+            ),
             "currency": _field(currency, cur_q),
             "line_items": line_items,
         }
@@ -574,10 +607,18 @@ class RegexSpacyExtractor:
                         desc = m_sp.group(1).strip()
                         qty_s = _normalize_amount(m_sp.group(2))
                         pu_s = _normalize_amount(m_sp.group(3))
-                        tva_s = _normalize_amount(m_sp.group(4)) if m_sp.group(4) else None
+                        tva_s = (
+                            _normalize_amount(m_sp.group(4)) if m_sp.group(4) else None
+                        )
                         tot_s = _normalize_amount(m_sp.group(5))
 
-            if desc and qty_s and pu_s and tot_s and not desc.lower().startswith(excluded_prefixes):
+            if (
+                desc
+                and qty_s
+                and pu_s
+                and tot_s
+                and not desc.lower().startswith(excluded_prefixes)
+            ):
                 items.append(
                     {
                         "description": desc,
@@ -595,7 +636,9 @@ class RegexSpacyExtractor:
         sep = r"(?:[ \t]{0,4}[:\-])?[ \t]{0,4}"
         req_sep = r"[ \t]{0,4}[:\-][ \t]{0,4}"
         holder, holder_q = self._find(
-            r"(?:Titulaire(?:[ \t]{1,4}du[ \t]{1,4}compte)?)" + req_sep + r"([^\n\r]{1,120})",
+            r"(?:Titulaire(?:[ \t]{1,4}du[ \t]{1,4}compte)?)"
+            + req_sep
+            + r"([^\n\r]{1,120})",
             text,
         )
         if not holder:
@@ -606,11 +649,17 @@ class RegexSpacyExtractor:
         )
         iban, iban_q = self._extract_iban(text)
         bic, bic_q = self._find(
-            r"(?:BIC|SWIFT|BIC[ \t]{0,2}/[ \t]{0,2}SWIFT)" + sep + r"([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)",
+            r"(?:BIC|SWIFT|BIC[ \t]{0,2}/[ \t]{0,2}SWIFT)"
+            + sep
+            + r"([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)",
             text,
         )
-        rib_key, rib_q = self._find(r"(?:Clé[ \t]{1,4}RIB|Cle[ \t]{1,4}RIB)" + sep + r"(\d{2})", text)
-        dom, dom_q = self._find(r"(?:Domiciliation|Agence)" + req_sep + r"([^\n\r]{1,120})", text)
+        rib_key, rib_q = self._find(
+            r"(?:Clé[ \t]{1,4}RIB|Cle[ \t]{1,4}RIB)" + sep + r"(\d{2})", text
+        )
+        dom, dom_q = self._find(
+            r"(?:Domiciliation|Agence)" + req_sep + r"([^\n\r]{1,120})", text
+        )
         currency, cur_q = self._extract_currency(text)
         return {
             "account_holder": _field(holder, holder_q),
@@ -725,7 +774,9 @@ def locate_quote_bbox(
     # Restreindre aux tokens pertinents si la ligne contient plusieurs colonnes indépendantes
     target_ref = q_low or v_low
     sub_blocks = [
-        b for b in best_group if b.text.lower() in target_ref or (v_low and v_low in b.text.lower())
+        b
+        for b in best_group
+        if b.text.lower() in target_ref or (v_low and v_low in b.text.lower())
     ]
     chosen = sub_blocks if sub_blocks else best_group
 
@@ -753,15 +804,21 @@ def calibrate_field_confidences(
             calibrated_items: list[dict[str, Any]] = []
             if isinstance(field_obj, list):
                 for raw_item in field_obj:
-                    if not isinstance(raw_item, dict) or not raw_item.get("description"):
+                    if not isinstance(raw_item, dict) or not raw_item.get(
+                        "description"
+                    ):
                         continue
-                    i_quote = str(raw_item.get("source_quote") or raw_item.get("description")).strip()
+                    i_quote = str(
+                        raw_item.get("source_quote") or raw_item.get("description")
+                    ).strip()
                     i_conf = float(raw_item.get("confidence", 0.90) or 0.90)
                     i_bbox = raw_item.get("bbox")
                     i_page = raw_item.get("page")
                     if not (isinstance(i_bbox, list) and len(i_bbox) == 4):
                         g_bbox, g_page, _ = locate_quote_bbox(
-                            i_quote, str(raw_item.get("line_total_ht") or ""), ocr_blocks
+                            i_quote,
+                            str(raw_item.get("line_total_ht") or ""),
+                            ocr_blocks,
                         )
                         i_bbox = g_bbox
                         if i_page is None:
@@ -783,7 +840,11 @@ def calibrate_field_confidences(
             continue
 
         if not isinstance(field_obj, dict):
-            calibrated[field_name] = {"value": None, "confidence": 0.0, "source_quote": None}
+            calibrated[field_name] = {
+                "value": None,
+                "confidence": 0.0,
+                "source_quote": None,
+            }
             continue
 
         val = field_obj.get("value")
@@ -791,40 +852,68 @@ def calibrate_field_confidences(
         raw_conf = float(field_obj.get("confidence", 0.0) or 0.0)
 
         if val is None:
-            calibrated[field_name] = {"value": None, "confidence": 0.0, "source_quote": None}
+            calibrated[field_name] = {
+                "value": None,
+                "confidence": 0.0,
+                "source_quote": None,
+            }
             continue
 
         quote_str = str(quote or val).strip()
         if ocr_text and quote_str:
-            match_ratio = fuzz.partial_ratio(quote_str.lower(), ocr_text.lower()) / 100.0
+            match_ratio = (
+                fuzz.partial_ratio(quote_str.lower(), ocr_text.lower()) / 100.0
+            )
         else:
             match_ratio = 0.0
 
         # Protection anti-hallucination (assouplie en mode VLM lorsque l'image compense un OCR dégradé/vide)
         if not vision_mode:
             if match_ratio < 0.55 and str(val).lower() not in (ocr_text or "").lower():
-                calibrated[field_name] = {"value": None, "confidence": 0.0, "source_quote": None}
+                calibrated[field_name] = {
+                    "value": None,
+                    "confidence": 0.0,
+                    "source_quote": None,
+                }
                 continue
         elif ocr_text and match_ratio < 0.35 and raw_conf < 0.65:
-            calibrated[field_name] = {"value": None, "confidence": 0.0, "source_quote": None}
+            calibrated[field_name] = {
+                "value": None,
+                "confidence": 0.0,
+                "source_quote": None,
+            }
             continue
 
-        grounded_bbox, grounded_page, block_conf = locate_quote_bbox(quote_str, str(val), ocr_blocks)
+        grounded_bbox, grounded_page, block_conf = locate_quote_bbox(
+            quote_str, str(val), ocr_blocks
+        )
         local_ocr_conf = block_conf if block_conf is not None else mean_ocr_conf
 
         if not ocr_text and vision_mode:
             agg_conf = round(max(0.0, min(1.0, 0.88 * raw_conf)), 4)
         else:
             agg_conf = round(
-                max(0.0, min(1.0, 0.45 * raw_conf + 0.35 * match_ratio + 0.20 * local_ocr_conf)),
+                max(
+                    0.0,
+                    min(
+                        1.0,
+                        0.45 * raw_conf + 0.35 * match_ratio + 0.20 * local_ocr_conf,
+                    ),
+                ),
                 4,
             )
 
         existing_bbox = field_obj.get("bbox")
         final_bbox = (
-            existing_bbox if (isinstance(existing_bbox, list) and len(existing_bbox) == 4) else grounded_bbox
+            existing_bbox
+            if (isinstance(existing_bbox, list) and len(existing_bbox) == 4)
+            else grounded_bbox
         )
-        final_page = field_obj.get("page") if field_obj.get("page") is not None else grounded_page
+        final_page = (
+            field_obj.get("page")
+            if field_obj.get("page") is not None
+            else grounded_page
+        )
 
         field_out: dict[str, Any] = {
             "value": val,
@@ -839,7 +928,11 @@ def calibrate_field_confidences(
         calibrated[field_name] = field_out
         non_null_scores.append(agg_conf)
 
-    s_llm = round(sum(non_null_scores) / len(non_null_scores), 4) if non_null_scores else 0.0
+    s_llm = (
+        round(sum(non_null_scores) / len(non_null_scores), 4)
+        if non_null_scores
+        else 0.0
+    )
     return calibrated, s_llm
 
 
@@ -850,7 +943,12 @@ def serialize_validated_model(validated: BaseModel) -> dict[str, Any]:
         if key == "line_items" and isinstance(field_obj, list):
             for item in field_obj:
                 if isinstance(item, dict):
-                    for dec_key in ("quantity", "unit_price_ht", "tva_rate", "line_total_ht"):
+                    for dec_key in (
+                        "quantity",
+                        "unit_price_ht",
+                        "tva_rate",
+                        "line_total_ht",
+                    ):
                         dv = item.get(dec_key)
                         if isinstance(dv, Decimal):
                             item[dec_key] = f"{dv:.2f}"
@@ -898,7 +996,9 @@ class StructuredExtractor:
 
     def _build_provider(self) -> Optional[LLMProvider]:
         if self.backend == "gemini":
-            return GeminiLLMProvider(api_key=self.gemini_api_key, model=self.gemini_model)
+            return GeminiLLMProvider(
+                api_key=self.gemini_api_key, model=self.gemini_model
+            )
         if self.backend == "ollama":
             return OllamaLLMProvider(
                 base_url=self.ollama_base_url,
@@ -929,7 +1029,9 @@ class StructuredExtractor:
         if provider is not None:
             vlm_images = images_png if self.vlm_enabled else None
             fs_section = (
-                f"\n\n{few_shot_prompt.strip()}" if few_shot_prompt and few_shot_prompt.strip() else ""
+                f"\n\n{few_shot_prompt.strip()}"
+                if few_shot_prompt and few_shot_prompt.strip()
+                else ""
             )
             try:
                 raw_payload = provider.generate_structured(

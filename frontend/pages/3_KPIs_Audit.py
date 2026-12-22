@@ -5,7 +5,6 @@ import json
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-
 from api_client import require_authenticated_client
 from ui import PLOTLY_COLORS, page_header, section_title, sidebar_profile, style_plotly
 
@@ -38,7 +37,9 @@ kpis = client.get_kpis(
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Taux STP", f"{kpis['stp_rate']:.1f} %", help="Cible SLA : 65 % – 75 %")
-c2.metric("Latence moyenne IA", f"{kpis['avg_latency_ms']:.0f} ms", help="Cible P50 < 5000 ms")
+c2.metric(
+    "Latence moyenne IA", f"{kpis['avg_latency_ms']:.0f} ms", help="Cible P50 < 5000 ms"
+)
 c3.metric("Volume traité", f"{kpis['processed_documents']} / {kpis['total_documents']}")
 c4.metric("Exactitude pré/post HITL", f"{kpis['accuracy_pre_post_hitl']:.1f} %")
 
@@ -65,7 +66,9 @@ with g_col2:
     st.markdown("##### Anomalies par règle")
     anom_map = kpis.get("anomaly_breakdown", {})
     if anom_map:
-        df_anom = pd.DataFrame([{"Règle": k, "Occurrences": v} for k, v in anom_map.items()])
+        df_anom = pd.DataFrame(
+            [{"Règle": k, "Occurrences": v} for k, v in anom_map.items()]
+        )
         fig_anom = px.bar(
             df_anom,
             x="Règle",
@@ -134,7 +137,9 @@ else:
         with b_col:
             st.markdown("**État avant**")
             st.code(
-                json.dumps(chosen_log.get("before_state"), indent=2, ensure_ascii=False),
+                json.dumps(
+                    chosen_log.get("before_state"), indent=2, ensure_ascii=False
+                ),
                 language="json",
             )
         with a_col:

@@ -16,3 +16,5 @@ numpy>=1.26
 pytesseract>=0.3.10
 scikit-learn>=1.4
 rapidfuzz>=3.6
+prometheus-client>=0.20
+prometheus-fastapi-instrumentator>=7.0

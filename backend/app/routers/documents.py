@@ -11,7 +11,16 @@ try:
     import pymupdf as fitz
 except ImportError:  # pragma: no cover
     import fitz
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -53,7 +62,9 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 def _extract_vendor_from_doc(doc: Document) -> Optional[str]:
     if not doc.extractions:
         return None
-    payload = doc.extractions[0].validated_data or doc.extractions[0].extracted_data or {}
+    payload = (
+        doc.extractions[0].validated_data or doc.extractions[0].extracted_data or {}
+    )
     for key in ("vendor_name", "account_holder"):
         node = payload.get(key)
         if isinstance(node, dict) and node.get("value"):
@@ -89,7 +100,9 @@ def _to_summary(doc: Document) -> DocumentSummary:
 )
 def upload_document(
     file: UploadFile = File(...),
-    user: User = Depends(require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])),
+    user: User = Depends(
+        require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])
+    ),
     db: Session = Depends(get_db),
 ) -> UploadResponse:
     return IngestionService(db).upload_document(file, user)
@@ -105,7 +118,9 @@ def split_and_upload_bundle(
     ocr: Optional[Literal["paddle", "tesseract"]] = Query(default=None),
     llm: Optional[Literal["gemini", "ollama", "regex"]] = Query(default=None),
     vlm: Optional[bool] = Query(default=None),
-    user: User = Depends(require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])),
+    user: User = Depends(
+        require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])
+    ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Découpe automatiquement une liasse PDF multi-documents page par page et ingère chaque sous-document."""
@@ -128,7 +143,9 @@ def process_document(
         default=None,
         description="Activer l'envoi multimodal des images de pages au VLM (Gemini Vision / Ollama VLM)",
     ),
-    user: User = Depends(require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])),
+    user: User = Depends(
+        require_roles([UserRole.ANALYST, UserRole.ADMIN, UserRole.SERVICE_N8N])
+    ),
     db: Session = Depends(get_db),
 ) -> ProcessResponse:
     return IngestionService(db).process_document(
@@ -165,7 +182,9 @@ def list_documents(
         total = int(db.scalar(count_stmt) or 0)
         docs = list(db.scalars(stmt.offset((page - 1) * limit).limit(limit)).all())
         summaries = [_to_summary(d) for d in docs]
-        return DocumentListResponse(total=total, page=page, limit=limit, items=summaries)
+        return DocumentListResponse(
+            total=total, page=page, limit=limit, items=summaries
+        )
 
     docs = list(db.scalars(stmt).all())
     summaries = [_to_summary(d) for d in docs]
@@ -180,7 +199,8 @@ def list_documents(
         summaries = [
             s
             for s in summaries
-            if (s.vendor_name and v_low in s.vendor_name.lower()) or v_low in s.filename.lower()
+            if (s.vendor_name and v_low in s.vendor_name.lower())
+            or v_low in s.filename.lower()
         ]
 
     total = len(summaries)
@@ -204,8 +224,15 @@ def export_documents(
     rows: list[dict[str, Any]] = []
     for doc in docs:
         latest_ext = doc.extractions[0] if doc.extractions else None
-        payload = (latest_ext.validated_data or latest_ext.extracted_data) if latest_ext is not None else {}
-        flat_fields = {k: (v.get("value") if isinstance(v, dict) else v) for k, v in payload.items()}
+        payload = (
+            (latest_ext.validated_data or latest_ext.extracted_data)
+            if latest_ext is not None
+            else {}
+        )
+        flat_fields = {
+            k: (v.get("value") if isinstance(v, dict) else v)
+            for k, v in payload.items()
+        }
         rows.append(
             {
                 "document_id": str(doc.id),
@@ -225,7 +252,9 @@ def export_documents(
         return StreamingResponse(
             io.BytesIO(content.encode("utf-8")),
             media_type="application/json",
-            headers={"Content-Disposition": 'attachment; filename="documind_export.json"'},
+            headers={
+                "Content-Disposition": 'attachment; filename="documind_export.json"'
+            },
         )
 
     csv_buf = io.StringIO()
@@ -293,7 +322,11 @@ def get_document_detail(
 
     return DocumentDetailResponse(
         document=_to_summary(doc),
-        extraction=(ExtractionRead.model_validate(latest_ext) if latest_ext is not None else None),
+        extraction=(
+            ExtractionRead.model_validate(latest_ext)
+            if latest_ext is not None
+            else None
+        ),
         anomalies=[AnomalyItem.model_validate(a) for a in doc.anomalies],
         preview_url=f"/api/v1/documents/{doc.id}/preview",
         audit_history=[
@@ -320,7 +353,9 @@ def get_document_page_count(
 ) -> dict[str, int]:
     doc = db.get(Document, doc_id)
     if doc is None or not Path(doc.file_path).exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable."
+        )
     path = Path(doc.file_path)
     if path.suffix.lower() == ".pdf":
         with fitz.open(path) as pdf:
@@ -345,7 +380,9 @@ def preview_document_page(
 ) -> Response:
     doc = db.get(Document, doc_id)
     if doc is None or not Path(doc.file_path).exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable."
+        )
 
     if annotated and doc.extractions:
         latest_ext = doc.extractions[0]
@@ -372,7 +409,9 @@ def preview_document_ela_heatmap(
     """Génère la carte thermique forensique Error Level Analysis (ELA) superposée au document."""
     doc = db.get(Document, doc_id)
     if doc is None or not Path(doc.file_path).exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable."
+        )
     png_bytes = render_ela_heatmap_png_bytes(doc.file_path, page_index=page, dpi=180)
     return Response(content=png_bytes, media_type="image/png")
 
@@ -397,9 +436,13 @@ def auto_validate_document(
     """Confirmation STP dédiée à l'orchestrateur n8n."""
     doc = db.get(Document, doc_id)
     if doc is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable."
+        )
 
-    has_crit = any(a.severity == Severity.CRITICAL and not a.resolved for a in doc.anomalies)
+    has_crit = any(
+        a.severity == Severity.CRITICAL and not a.resolved for a in doc.anomalies
+    )
     if has_crit:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

@@ -3,8 +3,8 @@
 from pathlib import Path
 from unittest.mock import patch
 
-from fastapi.testclient import TestClient
 import numpy as np
+from fastapi.testclient import TestClient
 
 from ai_pipeline import (
     EMBEDDING_DIM,
@@ -140,7 +140,9 @@ def test_e2e_r2b_semantic_duplicate_catches_rescan_without_blocking_monthly_recu
         return path.read_bytes()
 
     # 1. Facture mensuelle de Novembre (FAC-2026-1101) -> AUTO_VALIDATED
-    nov_bytes = _build_inv(tmp_path / "nov.pdf", "FAC-2026-1101", "2026-11-02", "2026-12-02")
+    nov_bytes = _build_inv(
+        tmp_path / "nov.pdf", "FAC-2026-1101", "2026-11-02", "2026-12-02"
+    )
     up_nov = client.post(
         "/api/v1/documents/upload",
         headers=analyst_headers,
@@ -156,7 +158,9 @@ def test_e2e_r2b_semantic_duplicate_catches_rescan_without_blocking_monthly_recu
 
     # 2. Facture mensuelle récurrente légitime de Décembre (même montant 14400 MAD, même texte, 33 jours plus tard, n° FAC-2026-1201)
     # -> NE DOIT PAS déclencher SEMANTIC_DUPLICATE !
-    dec_bytes = _build_inv(tmp_path / "dec.pdf", "FAC-2026-1201", "2026-12-05", "2027-01-05")
+    dec_bytes = _build_inv(
+        tmp_path / "dec.pdf", "FAC-2026-1201", "2026-12-05", "2027-01-05"
+    )
     up_dec = client.post(
         "/api/v1/documents/upload",
         headers=analyst_headers,
@@ -173,7 +177,9 @@ def test_e2e_r2b_semantic_duplicate_catches_rescan_without_blocking_monthly_recu
 
     # 3. Re-scan bruité de la même facture de Décembre (n° altéré par bruit OCR "FAC-2026-1281" != "FAC-2026-1201", échappe à R2 exact)
     # -> DOIT déclencher R2b SEMANTIC_DUPLICATE (cosinus >= 0.94 + TTC identique + RapidFuzz >= 88%) !
-    dup_scan_bytes = _build_inv(tmp_path / "dec_rescan.pdf", "FAC-2026-1281", "2026-12-05", "2027-01-05")
+    dup_scan_bytes = _build_inv(
+        tmp_path / "dec_rescan.pdf", "FAC-2026-1281", "2026-12-05", "2027-01-05"
+    )
     up_dup = client.post(
         "/api/v1/documents/upload",
         headers=analyst_headers,

@@ -3,7 +3,6 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-
 from api_client import require_authenticated_client
 from ui import PLOTLY_COLORS, page_header, section_title, sidebar_profile, style_plotly
 
@@ -116,7 +115,10 @@ with d_right:
     st.markdown("##### Budget PO vs facturé")
     df_budget = pd.DataFrame(
         [
-            {"Poste": "Budget PO engagé (TTC)", "Montant": dossier["po_total_committed_ttc"]},
+            {
+                "Poste": "Budget PO engagé (TTC)",
+                "Montant": dossier["po_total_committed_ttc"],
+            },
             {"Poste": "Total facturé (TTC)", "Montant": dossier["invoiced_total_ttc"]},
         ]
     )
@@ -140,7 +142,9 @@ with d_right:
 docs_list = dossier.get("documents") or []
 section_title("Pièces rattachées", f"{len(docs_list)} document(s)")
 if not docs_list:
-    st.info("Aucun document soumis pour ce fournisseur (seul le PO référentiel existe).")
+    st.info(
+        "Aucun document soumis pour ce fournisseur (seul le PO référentiel existe)."
+    )
 else:
     st.dataframe(pd.DataFrame(docs_list), use_container_width=True, hide_index=True)
     doc_jump_map = {
@@ -150,7 +154,9 @@ else:
     }
     j_col1, j_col2 = st.columns([3, 1])
     with j_col1:
-        jump_label = st.selectbox("Ouvrir une pièce dans le poste HITL", list(doc_jump_map.keys()))
+        jump_label = st.selectbox(
+            "Ouvrir une pièce dans le poste HITL", list(doc_jump_map.keys())
+        )
     with j_col2:
         st.write("")
         st.write("")
