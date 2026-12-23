@@ -17,7 +17,7 @@ def test_prometheus_and_alert_rules_yaml_are_valid() -> None:
     assert azure_job["scheme"] == "https"
     assert azure_job["metrics_path"] == "/metrics"
     assert (
-        "VOTRE-HOTE-AZURE.azurewebsites.net"
+        "documind-ai-ayoub-gqb0a3a3dae2dte2.spaincentral-01.azurewebsites.net"
         in azure_job["static_configs"][0]["targets"]
     )
 

@@ -21,6 +21,15 @@ from app.core.config import settings  # noqa: E402
 from app.core.database import Base, get_db  # noqa: E402
 from app.core.seed import seed_database  # noqa: E402
 from app.main import app  # noqa: E402
+from app.routers import auth as auth_router  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def reset_login_rate_limiter() -> Generator[None, None, None]:
+    """Réinitialise le compteur du rate limiter /api/v1/auth/login avant chaque test."""
+    auth_router._login_attempts.clear()
+    yield
+    auth_router._login_attempts.clear()
 
 
 @pytest.fixture()
