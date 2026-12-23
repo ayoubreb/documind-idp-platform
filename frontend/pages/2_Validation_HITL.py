@@ -1,5 +1,6 @@
 """Page 2 : Poste de validation humaine côte à côte HITL."""
 
+import html
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
@@ -7,8 +8,17 @@ import httpx
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from api_client import require_authenticated_client
-from ui import page_header, section_title, sidebar_profile, style_plotly
+from api_client import handle_api_error, require_authenticated_client
+from ui import (
+    confidence_bar,
+    empty_state,
+    page_header,
+    section_title,
+    semantic_status_chip,
+    sidebar_profile,
+    status_chip,
+    style_plotly,
+)
 
 st.set_page_config(
     page_title="Validation HITL — DocuMind",
@@ -22,35 +32,90 @@ sidebar_profile()
 page_header(
     "Contrôle humain",
     "Poste de validation HITL",
-    "Comparez la pièce, les données extraites et les anomalies avant de trancher.",
+    "Comparez la pièce annotée, les données extraites, la forensique ELA et les anomalies avant de trancher.",
 )
 
 query_doc_id = st.query_params.get("doc_id")
 if query_doc_id:
     st.session_state["selected_doc_id"] = query_doc_id
 
-listing = client.list_documents(limit=100)
+only_pending_toggle = st.toggle(
+    "Afficher uniquement la file prioritaire à réviser (NEEDS_REVIEW)",
+    value=False,
+    key="hitl_only_pending",
+)
+
+try:
+    listing = client.list_documents(
+        status="NEEDS_REVIEW" if only_pending_toggle else None,
+        limit=100,
+    )
+except Exception as exc:
+    handle_api_error(exc, context="chargement des dossiers HITL")
+    st.stop()
+
 items = listing.get("items", [])
 if not items:
-    st.info("Aucun document disponible. Déposez d'abord un fichier dans Dépôt & Suivi.")
+    if only_pending_toggle:
+        empty_state(
+            "File HITL vide",
+            "Aucun dossier en statut NEEDS_REVIEW. Désactivez le filtre prioritaire pour consulter les dossiers déjà traités.",
+        )
+    else:
+        empty_state(
+            "Aucun document disponible",
+            "Déposez d'abord une facture, un bon de commande, un RIB ou une attestation dans Dépôt & Suivi.",
+            cta_label="Aller dans Dépôt & Suivi →",
+            target_page="pages/1_Depot_Suivi.py",
+        )
     st.stop()
 
 doc_map = {
-    f"[{it['status']}] {it['filename']} ({it['doc_type'] or 'N/A'} · S={it['global_confidence'] or 0:.2f})": it[
-        "id"
-    ]
+    f"[{it['status']}] {it['filename']} ({it['doc_type'] or 'N/A'} · S={float(it.get('global_confidence') or 0.0):.2f})": str(
+        it["id"]
+    )
     for it in items
 }
-id_to_index = {doc_id: idx for idx, doc_id in enumerate(doc_map.values())}
-default_idx = id_to_index.get(st.session_state.get("selected_doc_id", ""), 0)
+doc_ids = list(doc_map.values())
+doc_labels = list(doc_map.keys())
+id_to_index = {d_id: idx for idx, d_id in enumerate(doc_ids)}
+default_idx = id_to_index.get(str(st.session_state.get("selected_doc_id", "")), 0)
 
-selected_label = st.selectbox(
-    "Dossier en cours d'inspection", list(doc_map.keys()), index=default_idx
-)
+nav_prev, nav_sel, nav_next = st.columns([0.9, 3.6, 0.9], gap="small")
+with nav_prev:
+    st.write("")
+    st.write("")
+    if st.button("← Précédent", use_container_width=True, disabled=(default_idx <= 0)):
+        st.session_state["selected_doc_id"] = doc_ids[max(0, default_idx - 1)]
+        st.rerun()
+with nav_sel:
+    selected_label = st.selectbox(
+        f"Dossier en cours d'inspection ({default_idx + 1} / {len(doc_ids)})",
+        doc_labels,
+        index=default_idx,
+    )
+with nav_next:
+    st.write("")
+    st.write("")
+    if st.button(
+        "Suivant →",
+        use_container_width=True,
+        disabled=(default_idx >= len(doc_ids) - 1),
+    ):
+        st.session_state["selected_doc_id"] = doc_ids[
+            min(len(doc_ids) - 1, default_idx + 1)
+        ]
+        st.rerun()
+
 doc_id = doc_map[selected_label]
 st.session_state["selected_doc_id"] = doc_id
 
-detail = client.get_document(doc_id)
+try:
+    detail = client.get_document(doc_id)
+except Exception as exc:
+    handle_api_error(exc, context="chargement du dossier détaillé")
+    st.stop()
+
 doc_info = detail["document"]
 extraction = detail.get("extraction")
 anomalies = detail.get("anomalies", [])
@@ -59,8 +124,38 @@ source_data: dict[str, Any] = (
     if extraction
     else {}
 )
+fraud_info = (extraction or {}).get("fraud_analysis") or {}
+f_level = fraud_info.get("risk_level")
 
-col_preview, col_form = st.columns([1.15, 1], gap="large")
+banner_chips = " ".join(
+    [
+        status_chip(str(doc_info.get("doc_type") or "NON CLASSÉ"), "info"),
+        semantic_status_chip(doc_info.get("status")),
+        semantic_status_chip(f_level) if f_level else "",
+        (
+            status_chip(f"{len(anomalies)} anomalie(s)", "danger")
+            if anomalies
+            else status_chip("0 anomalie", "ok")
+        ),
+    ]
+)
+latency_txt = (
+    f"{int(doc_info['processing_time_ms'])} ms"
+    if doc_info.get("processing_time_ms") is not None
+    else "—"
+)
+st.markdown(
+    (
+        '<div class="dm-dossier-banner">'
+        f'<div><strong>{html.escape(str(doc_info["filename"]))}</strong> '
+        f'<span style="color:#5C6570;font-size:.82rem;">· ID {html.escape(doc_id[:8])}… · {html.escape(latency_txt)}</span></div>'
+        f'<div style="display:flex;flex-wrap:wrap;gap:.4rem;">{banner_chips}</div>'
+        "</div>"
+    ),
+    unsafe_allow_html=True,
+)
+
+col_preview, col_form = st.columns([1.12, 1.05], gap="large")
 
 with col_preview:
     section_title("Aperçu & forensique", doc_info["filename"])
@@ -121,11 +216,9 @@ with col_preview:
     except Exception as exc:
         st.warning(f"Aperçu image indisponible : {exc}")
 
-    fraud_info = (extraction or {}).get("fraud_analysis") or {}
     if fraud_info:
         with st.expander("Anti-fraude ML, SHAP & forensique", expanded=True):
             f_score = float(fraud_info.get("fraud_risk_score", 0.0) or 0.0)
-            f_level = fraud_info.get("risk_level", "LOW")
             forensics = fraud_info.get("forensics") or {}
             t_score = float(forensics.get("tamper_score", 0.0) or 0.0)
             val_metrics = fraud_info.get("validation_metrics") or {}
@@ -134,7 +227,7 @@ with col_preview:
             fc1.metric(
                 "Risque fraude ML",
                 f"{f_score * 100:.1f} %",
-                delta=f_level,
+                delta=str(f_level or "LOW"),
                 delta_color="inverse",
             )
             fc2.metric("Score forensique", f"{t_score * 100:.1f} %")
@@ -176,7 +269,7 @@ with col_preview:
 
             sup_key = fraud_info.get("supplier_key")
             if sup_key and st.button(
-                "Ouvrir le dossier fournisseur 360°", use_container_width=True
+                "Ouvrir le dossier fournisseur 360° →", use_container_width=True
             ):
                 st.session_state["selected_supplier_key"] = sup_key
                 st.switch_page("pages/4_Fournisseurs_360.py")
@@ -189,14 +282,10 @@ with col_preview:
 
 with col_form:
     section_title("Conformité & données", doc_info.get("status") or "")
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Classe", doc_info.get("doc_type") or "N/A")
-    m2.metric("Score S_global", f"{(doc_info.get('global_confidence') or 0.0):.2f}")
-    m3.metric("Statut", doc_info.get("status"))
+    global_conf = float(doc_info.get("global_confidence") or 0.0)
+    confidence_bar("Score de confiance global (S_global)", global_conf, threshold=0.85)
 
-    al_meta = ((extraction or {}).get("fraud_analysis") or {}).get(
-        "active_learning"
-    ) or {}
+    al_meta = fraud_info.get("active_learning") or {}
     if al_meta:
         conf_stp = al_meta.get("conformal_stp") or {}
         fs_cnt = int(al_meta.get("few_shot_examples_used", 0) or 0)
@@ -215,7 +304,20 @@ with col_form:
 
     resolved_ids: list[str] = []
     if anomalies:
-        st.error(f"{len(anomalies)} anomalie(s) détectée(s) par le moteur R1–R9")
+        anom_head_l, anom_head_r = st.columns([2.2, 1])
+        with anom_head_l:
+            st.error(f"{len(anomalies)} anomalie(s) détectée(s) par le moteur R1–R9")
+        with anom_head_r:
+            if role != "AUDITOR" and len(anomalies) > 1:
+                if st.button(
+                    "Tout marquer résolu",
+                    key=f"resolve_all_{doc_id}",
+                    use_container_width=True,
+                ):
+                    for anom in anomalies:
+                        st.session_state[f"anom_{doc_id}_{anom['id']}"] = True
+                    st.rerun()
+
         for anom in anomalies:
             sev = anom["severity"]
             prefix = "[CRITIQUE]" if sev == "CRITICAL" else f"[{sev}]"
@@ -236,8 +338,12 @@ with col_form:
         if role in {"ANALYST", "ADMIN"} and st.button(
             "Lancer le traitement maintenant", type="primary"
         ):
-            client.process_document(doc_id)
-            st.rerun()
+            try:
+                with st.spinner("Traitement IA en cours…"):
+                    client.process_document(doc_id)
+                st.rerun()
+            except Exception as exc:
+                handle_api_error(exc, context="traitement du document")
     else:
         doc_classes_all = ["FACTURE", "BON_COMMANDE", "RIB", "ATTESTATION", "AUTRE"]
         cur_dtype = doc_info.get("doc_type") or "AUTRE"
@@ -251,52 +357,79 @@ with col_form:
             disabled=(role == "AUDITOR"),
         )
 
-        edited_payload: dict[str, Any] = {}
-        st.caption(
-            "Les champs à confiance locale < 0,80 sont signalés pour vérification prioritaire."
-        )
-
+        # Sépare les champs à faible confiance (< 0.80) pour les remonter en priorité
+        low_conf_fields: list[tuple[str, Any]] = []
+        high_conf_fields: list[tuple[str, Any]] = []
         for field_key, field_node in source_data.items():
             if field_key == "line_items":
                 continue
-
-            if isinstance(field_node, dict):
-                cur_val = field_node.get("value")
-                conf = float(field_node.get("confidence", 0.0) or 0.0)
-                quote = field_node.get("source_quote")
-                bbox = field_node.get("bbox")
-                node_page = field_node.get("page")
+            conf = (
+                float(field_node.get("confidence", 0.0) or 0.0)
+                if isinstance(field_node, dict)
+                else 1.0
+            )
+            if conf < 0.80:
+                low_conf_fields.append((field_key, field_node))
             else:
-                cur_val = field_node
-                conf = 1.0
-                quote = None
-                bbox = None
-                node_page = None
+                high_conf_fields.append((field_key, field_node))
 
-            low_conf = conf < 0.80
-            pin = " · ancré" if bbox else ""
-            label = (
-                f"{field_key}{pin} · confiance faible {conf:.2f}"
-                if low_conf
-                else f"{field_key}{pin} · conf. {conf:.2f}"
+        edited_payload: dict[str, Any] = {}
+
+        def _render_field_grid(entries: list[tuple[str, Any]], urgent: bool) -> None:
+            for row_i in range(0, len(entries), 2):
+                pair = entries[row_i : row_i + 2]
+                grid_cols = st.columns(2, gap="small")
+                for col, (field_key, field_node) in zip(grid_cols, pair):
+                    if isinstance(field_node, dict):
+                        cur_val = field_node.get("value")
+                        conf = float(field_node.get("confidence", 0.0) or 0.0)
+                        quote = field_node.get("source_quote")
+                        bbox = field_node.get("bbox")
+                        node_page = field_node.get("page")
+                    else:
+                        cur_val = field_node
+                        conf = 1.0
+                        quote = None
+                        bbox = None
+                        node_page = None
+
+                    pin = " · ancré" if bbox else ""
+                    label = (
+                        f"[Vérifier] {field_key}{pin} ({conf:.2f})"
+                        if urgent
+                        else f"{field_key}{pin} ({conf:.2f})"
+                    )
+                    with col:
+                        new_str = st.text_input(
+                            label,
+                            value="" if cur_val is None else str(cur_val),
+                            help=f"Extrait source : {quote}" if quote else None,
+                            key=f"fld_{doc_id}_{field_key}",
+                            disabled=(role == "AUDITOR"),
+                        )
+                    updated_field: dict[str, Any] = {
+                        "value": (new_str.strip() if new_str.strip() != "" else None),
+                        "confidence": (
+                            1.0 if new_str.strip() != str(cur_val or "") else conf
+                        ),
+                        "source_quote": quote,
+                    }
+                    if bbox is not None:
+                        updated_field["bbox"] = bbox
+                    if node_page is not None:
+                        updated_field["page"] = node_page
+                    edited_payload[field_key] = updated_field
+
+        if low_conf_fields:
+            st.warning(
+                f"{len(low_conf_fields)} champ(s) à confiance locale < 0,80 — vérification prioritaire :"
             )
-            new_str = st.text_input(
-                label,
-                value="" if cur_val is None else str(cur_val),
-                help=f"Extrait source : {quote}" if quote else None,
-                key=f"fld_{doc_id}_{field_key}",
-                disabled=(role == "AUDITOR"),
-            )
-            updated_field: dict[str, Any] = {
-                "value": (new_str.strip() if new_str.strip() != "" else None),
-                "confidence": 1.0 if new_str.strip() != str(cur_val or "") else conf,
-                "source_quote": quote,
-            }
-            if bbox is not None:
-                updated_field["bbox"] = bbox
-            if node_page is not None:
-                updated_field["page"] = node_page
-            edited_payload[field_key] = updated_field
+            _render_field_grid(low_conf_fields, urgent=True)
+            st.markdown("##### Autres champs extraits")
+            _render_field_grid(high_conf_fields, urgent=False)
+        else:
+            st.caption("Tous les champs extraits ont une confiance locale ≥ 0,80.")
+            _render_field_grid(high_conf_fields, urgent=False)
 
         if (
             doc_info.get("doc_type") in {"FACTURE", "BON_COMMANDE"}
@@ -420,9 +553,15 @@ with col_form:
                             f"(**{declared_ht:.2f}**, écart : {diff_ht:.2f})."
                         )
 
+        st.divider()
         if role == "AUDITOR":
             st.info("Profil **AUDITOR** : consultation uniquement.")
         else:
+            auto_advance = st.checkbox(
+                "Passer automatiquement au prochain dossier après décision",
+                value=True,
+                key="hitl_auto_advance",
+            )
             b_val, b_rej = st.columns(2)
             with b_val:
                 approve_clicked = st.button(
@@ -451,12 +590,12 @@ with col_form:
                         decision=decision,
                         corrected_doc_type=corr_type,
                     )
-                    st.success(
-                        f"Décision `{res['status']}` enregistrée "
-                        f"(Audit Log : `{res['audit_log_id']}`)."
+                    st.toast(
+                        f"Décision {res['status']} enregistrée (Audit {str(res['audit_log_id'])[:8]}…)."
                     )
+                    if auto_advance and len(doc_ids) > 1:
+                        next_idx = (default_idx + 1) % len(doc_ids)
+                        st.session_state["selected_doc_id"] = doc_ids[next_idx]
                     st.rerun()
                 except httpx.HTTPStatusError as exc:
-                    st.error(
-                        f"Erreur de validation ({exc.response.status_code}) : {exc.response.text}"
-                    )
+                    handle_api_error(exc, context="validation du dossier")
