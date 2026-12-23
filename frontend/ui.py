@@ -140,7 +140,7 @@ html, body, [class*="css"] {
 
 .block-container {
   max-width: 1400px;
-  padding-top: 1.5rem;
+  padding-top: 4.5rem;
   padding-bottom: 3.5rem;
 }
 
@@ -213,7 +213,7 @@ html, body, [class*="css"] {
 /* —— Login —— */
 .dm-login-brand {
   position: relative;
-  padding: 2.3rem 2.15rem 2rem;
+  padding: 2.1rem 2rem 1.95rem;
   background:
     linear-gradient(145deg, #14171C 0%, #1F2A2E 55%, #0B3D38 100%);
   color: #F4F6F8;
@@ -268,10 +268,10 @@ html, body, [class*="css"] {
 
 .dm-login-points li {
   display: grid;
-  grid-template-columns: 5rem 1fr;
-  gap: .75rem;
+  grid-template-columns: 6.8rem 1fr;
+  gap: .85rem;
   align-items: start;
-  padding-top: .75rem;
+  padding-top: .78rem;
   border-top: 1px solid rgba(255,255,255,.1);
   font-size: .88rem;
   line-height: 1.45;
@@ -280,32 +280,91 @@ html, body, [class*="css"] {
 
 .dm-login-points strong {
   font-family: var(--dm-display);
-  font-size: .78rem;
+  font-size: .76rem;
   letter-spacing: .06em;
   text-transform: uppercase;
   color: #8FD4CB;
+  white-space: nowrap;
 }
 
 .dm-login-form-wrap {
-  background: var(--dm-panel);
-  border: 1px solid var(--dm-line);
-  border-radius: var(--dm-radius) var(--dm-radius) 0 0;
-  border-bottom: none;
-  padding: 1.4rem 1.4rem .6rem;
+  padding: 0 0 .2rem;
 }
 
-.dm-login-form-wrap h2 {
+.dm-login-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .45rem .75rem;
+  margin-bottom: .35rem;
+}
+
+.dm-login-header h2 {
   font-family: var(--dm-display);
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 600;
-  margin: 0 0 .25rem;
+  margin: 0;
   color: var(--dm-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dm-login-form-wrap .dm-form-hint {
   color: var(--dm-muted);
   font-size: .86rem;
-  margin: 0;
+  margin: 0 0 .35rem;
+}
+
+.dm-login-meta {
+  font-size: .76rem;
+  color: var(--dm-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  padding-bottom: .75rem;
+  margin: 0 0 .4rem;
+  border-bottom: 1px solid var(--dm-line);
+}
+
+.dm-login-meta code {
+  font-size: .73rem;
+  background: var(--dm-surface);
+  color: var(--dm-ink-soft);
+  padding: .1rem .35rem;
+  border-radius: 3px;
+  border: 1px solid var(--dm-line);
+  overflow-wrap: anywhere;
+}
+
+[data-testid="stForm"] {
+  background: var(--dm-panel) !important;
+  border: 1px solid var(--dm-line) !important;
+  border-top: 3px solid var(--dm-accent) !important;
+  border-radius: var(--dm-radius) !important;
+  padding: 1.45rem 1.5rem 1.35rem !important;
+  box-shadow: 0 10px 28px rgba(20,23,28,.06);
+}
+
+[data-testid="stForm"] [data-baseweb="input"] {
+  background: #F8FAFC !important;
+  border: 1px solid var(--dm-line) !important;
+  border-radius: var(--dm-radius) !important;
+}
+
+[data-testid="stForm"] [data-testid="stFormSubmitButton"] > button[kind="primary"],
+[data-testid="stForm"] [data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"] {
+  background: var(--dm-accent) !important;
+  border-color: var(--dm-accent) !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  min-height: 2.6rem !important;
+  border-radius: var(--dm-radius) !important;
+}
+
+[data-testid="stForm"] [data-testid="stFormSubmitButton"] > button[kind="primary"]:hover,
+[data-testid="stForm"] [data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"]:hover {
+  background: var(--dm-accent-deep) !important;
+  border-color: var(--dm-accent-deep) !important;
 }
 
 /* —— Cartes modules cliquables —— */
@@ -328,8 +387,10 @@ html, body, [class*="css"] {
 
 .dm-module-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: .35rem .5rem;
   margin-bottom: .4rem;
 }
 
@@ -441,7 +502,9 @@ html, body, [class*="css"] {
   border: 1px solid transparent;
   border-radius: 3px;
   line-height: 1.25;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .dm-chip.ok { background: var(--dm-ok-soft); color: var(--dm-ok); border-color: #B7D6C7; }
@@ -760,8 +823,9 @@ hr {
 }
 
 @media (max-width: 768px) {
-  .block-container { padding-left: .85rem; padding-right: .85rem; }
+  .block-container { padding-top: 4rem; padding-left: .85rem; padding-right: .85rem; }
   .dm-hero h1 { font-size: 1.38rem; }
+  .dm-login-points li { grid-template-columns: 1fr; gap: .25rem; }
 }
 </style>
 """

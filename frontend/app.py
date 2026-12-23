@@ -1,5 +1,7 @@
 """Point d'entrée Streamlit DocuMind AI : authentification JWT RBAC & console d'accueil."""
 
+import html
+
 import httpx
 import pandas as pd
 import streamlit as st
@@ -31,32 +33,41 @@ if not st.session_state.get("jwt_token"):
     )
 
     health = DocuMindAPIClient().check_health()
-    api_up = str(health.get("status", "")).upper() == "UP"
+    api_status = str(health.get("status", "DOWN")).upper()
+    model_version = str(health.get("model_version") or "").strip()
 
-    left, right = st.columns([1.15, 0.9], gap="large")
+    left, right = st.columns([1.12, 0.98], gap="large")
     with left:
         login_brand_panel()
     with right:
-        health_chip = (
-            status_chip(
-                f"API en ligne · modèle {health.get('model_version', 'actif')}", "ok"
+        if api_status == "UP":
+            health_chip = status_chip("API en ligne", "ok")
+            meta_html = (
+                f"Modèle actif : <code>{html.escape(model_version)}</code>"
+                if model_version
+                else "Service prêt à authentifier."
             )
-            if api_up
-            else status_chip(f"API hors ligne ({API_BASE_URL})", "danger")
-        )
-        st.markdown(
-            (
-                '<div class="dm-login-form-wrap">'
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;">'
-                "<h2>Connexion</h2>"
-                f"{health_chip}"
-                "</div>"
-                '<p class="dm-form-hint">Identifiants métier · jeton Bearer · session 60 min</p>'
-                "</div>"
-            ),
-            unsafe_allow_html=True,
-        )
+        elif api_status == "DEGRADED":
+            health_chip = status_chip("API dégradée", "warn")
+            meta_html = "API accessible mais classifieur indisponible."
+        else:
+            health_chip = status_chip("API hors ligne", "danger")
+            meta_html = f"Endpoint : <code>{html.escape(API_BASE_URL)}</code>"
+
         with st.form("login_form", clear_on_submit=False):
+            st.markdown(
+                (
+                    '<div class="dm-login-form-wrap">'
+                    '<div class="dm-login-header">'
+                    "<h2>Connexion</h2>"
+                    f"{health_chip}"
+                    "</div>"
+                    '<p class="dm-form-hint">Identifiants métier · jeton Bearer · session 60 min</p>'
+                    f'<div class="dm-login-meta">{meta_html}</div>'
+                    "</div>"
+                ),
+                unsafe_allow_html=True,
+            )
             email = st.text_input("Adresse e-mail", placeholder="admin@documind.ai")
             password = st.text_input("Mot de passe", type="password")
             submitted = st.form_submit_button(
